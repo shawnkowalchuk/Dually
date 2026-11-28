@@ -201,7 +201,7 @@ class AppContainer(context: Context, private val trustedClock: TrustedClock) {
      * channels exist once.
      */
     val tripNotifications: TripNotifications by lazy {
-        TripNotifications(appContext, unit = { shownUnit.unit.value })
+        TripNotifications(appContext)
     }
 
     /**
