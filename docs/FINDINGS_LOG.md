@@ -24,6 +24,11 @@
 
 ## Log
 
+### 2026-11-27
+
+**`[FIX]` The trip notification stays on the phone: a watch got every distance update as a new notification**
+Shawn: "when driving home today my watch kept giving me notifaction after notification other trip in progrees .4 km other tip in progress .6km". *Why:* the trip service posts its ongoing notification again every 15 seconds while the distance changes (`NOTIFICATION_MIN_GAP_MS`); on the phone that is silent (low importance, `setOnlyAlertOnce`), but a watch's companion app is told of every post and forwarded each as new: 0.2 km apart is 15 seconds at about 50 km/h. "Other" is likely the watch app's label for an app it does not know. Not the iPhone: it posts no notification during a trip, and its Live Activity updates carry no alert. *The fix:* `setLocalOnly(true)` on the ongoing notifications (Trip in progress, and the parked-truck one), Android's mark for "this phone only, do not bridge to a watch"; the phone's notification is unchanged. *Not certain for every watch:* Wear OS honours the mark; a band's own app (Xiaomi, Amazfit, Huawei) reads notifications itself and may not. If his watch still shows them, the next step is a notification posted once per trip, without the running distance, or Dually switched off in the watch app. Android only. Not testable in the unit tests (they run without Android); to be seen on his drive.
+
 ### 2026-11-20
 
 **`[FIX]` A report sent on one phone counts on every phone (issue #164; ADR-017's "locked once sent, on every phone")**

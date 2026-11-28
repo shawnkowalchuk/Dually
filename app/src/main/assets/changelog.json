@@ -10,6 +10,11 @@
           "body": "With the online backup, every phone signed in to the same account now shares one logbook: trips recorded on an Android phone and on your iPhone show up on both, and a change made on one phone reaches the others. A report sent from one phone counts on all of them: no reminder for that month, and its trips are locked on every phone."
         },
         {
+          "kind": "fixed",
+          "title": "No more trip notifications on your watch",
+          "body": "While a trip records, its notification is updated with the distance every 15 seconds. A watch paired with the phone showed each update as a new notification. It now stays on the phone."
+        },
+        {
           "kind": "improved",
           "title": "Where the online backup is kept, said plainly",
           "body": "The Online backup tile, the welcome page and Setup's location note now say what the backup is: a copy in Google's Firebase, in its Montréal data centre in Canada."

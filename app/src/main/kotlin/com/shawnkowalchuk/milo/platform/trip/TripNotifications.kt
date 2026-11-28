@@ -43,7 +43,8 @@ private const val DRIVING_ALERT_TAP_REQUEST = 1
  *   sound is played by the service itself and not through this channel, because MIUI is reported
  *   to switch channel sounds off (docs/research/2026-10-03-miui-dev-bluetooth-audio.md). It is
  *   the trip service's own notification, so while the service waits beside a parked truck with
- *   no trip open it says that in its place ([parkedWaiting]), as quietly.
+ *   no trip open it says that in its place ([parkedWaiting]), as quietly. For this phone only
+ *   (`setLocalOnly`): a watch does not get it, nor each new distance as another notification.
  * - **Could not start this trip**: high importance. It is the only way MilO can tell Shawn that
  *   a trip is not being recorded, and tapping it starts the trip.
  * - **Driving alert**: high importance. The phone reports driving during the work hours while
@@ -135,6 +136,10 @@ class TripNotifications(private val context: Context, private val unit: () -> Di
         .setContentIntent(openApp())
         .setOngoing(true)
         .setOnlyAlertOnce(true)
+        // For this phone only, never a watch (2026-11-27). It is posted again every 15 seconds
+        // with the new distance, silently here, but a watch's app forwarded each post as a new
+        // notification: "Trip in progress 0.4 km", then 0.6 km, all the way home.
+        .setLocalOnly(true)
         .setCategory(Notification.CATEGORY_SERVICE)
         // Android may hold a foreground notification back for ten seconds.
         // This one is Shawn's sign that the trip started, so it is shown at once.
