@@ -24,6 +24,11 @@
 
 ## Log
 
+### 2026-12-04
+
+**`[FINDING]` Google Play's precise-location declaration is due by 2027-01-27, or the Android app faces enforcement**
+Google's email (Minimum Scope Location policy): every app holding `ACCESS_FINE_LOCATION` files a declaration in the Play Console (App content > Location permissions) saying which feature needs it and why coarse location or Android 17's one-tap location button would not do; a 60-day self extension is offered. *Why it applies:* Dually targets SDK 37 and measures each drive from a GPS fix every 2 seconds (`FixRate.RECORDING`), which neither coarse location (a few kilometres) nor a one-position-per-tap button can do; Google's help pages say the background location declaration already approved does not cover it. The answers (use case **Live tracking**, and a 478-character reason) are in `marketing/google-play/listing.md` (git-ignored, on Shawn's Mac). Shawn files it himself; no code changes. The same file's foreground-service text now says the notification shows the running time (2026-11-27 entry). The iPhone is not affected.
+
 ### 2026-11-27
 
 **`[FIX]` The trip notification shows the running time, not the distance: a watch got every distance update as a new notification**
