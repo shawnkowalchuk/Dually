@@ -473,57 +473,130 @@ private struct DailyCheckTile: View {
 }
 
 /// The home-screen widget, as Android's tile: its switch and the rate it prices Business
-/// kilometres at, for reference.
+/// distance at, for reference. Since 2026-12-09 the rate is per km or per mile, whichever is
+/// shown, with a second rate after a distance in a year that starts on a day of one's choosing.
 private struct WidgetTile: View {
     let text: SettingsText
     @ObservedObject var model: SettingsModel
     @State private var typed = ""
     @State private var refused = false
+    @State private var secondTyped = ""
+    @State private var secondRefused = false
+    @State private var afterTyped = ""
+    @State private var afterRefused = false
 
     var body: some View {
         Tile {
             Text("Home-screen widget")
                 .font(Typography.body(17, weight: .semibold))
                 .foregroundStyle(Palette.text)
-            Toggle("The trip, Start and End, and business kilometres in dollars", isOn: Binding(get: { text.widgetOn }, set: { on in
+            Toggle("The trip, Start and End, and business distance in money", isOn: Binding(get: { text.widgetOn }, set: { on in
                 Task { await model.setWidget(on) }
             }))
             .font(Typography.body(15))
             .foregroundStyle(Palette.text)
             .tint(Palette.accent)
-            HStack {
-                Text("Rate")
-                    .font(Typography.body(15))
-                    .foregroundStyle(Palette.text)
-                Spacer()
-                Text(text.widgetRate)
-                    .font(Typography.figure(16))
-                    .foregroundStyle(Palette.text)
-            }
-            HStack(spacing: 8) {
-                TextField("0.70", text: $typed)
-                    .keyboardType(.decimalPad)
-                    .font(Typography.figure(16))
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 46)
-                    .background(Palette.controlFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .accessibilityLabel("Dollars a kilometre")
-                WideButton(title: "Save rate", filled: false) {
-                    Task {
-                        refused = !(await model.setWidgetRate(typed))
-                        if !refused { typed = "" }
-                    }
-                }
-            }
-            if refused {
-                Text(text.widgetRateLimits)
+            RateField(
+                name: "Rate", shown: text.widgetRate, field: text.widgetRateField, placeholder: "0.70",
+                save: "Save rate", limits: text.widgetRateLimits, decimal: true,
+                typed: $typed, refused: $refused
+            ) { await model.setWidgetRate($0) }
+            if let other = text.widgetRateOtherUnit {
+                Text(other)
                     .font(Typography.body(13))
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.textSecondary)
             }
-            Text("Home, the widget and the CarPlay screen show your Business kilometres in dollars at this rate, for reference. The report itself stays in kilometres. To add the widget: touch and hold the Home Screen, tap Edit, then Add Widget, then Dually.")
+            Toggle("A lower rate after a distance each year", isOn: Binding(get: { text.secondRateOn }, set: { on in
+                Task { await model.setSecondRate(on) }
+            }))
+            .font(Typography.body(15))
+            .foregroundStyle(Palette.text)
+            .tint(Palette.accent)
+            if text.secondRateOn {
+                RateField(
+                    name: "Then", shown: text.secondRate ?? "", field: text.widgetRateField, placeholder: "0.70",
+                    save: "Save rate", limits: text.widgetRateLimits, decimal: true,
+                    typed: $secondTyped, refused: $secondRefused
+                ) { await model.setSecondRateTyped($0) }
+                RateField(
+                    name: "After", shown: text.rateAfter ?? "", field: text.rateAfterField, placeholder: "10000",
+                    save: "Save distance", limits: "Type a whole distance, such as 10000: from 1 to 1,000,000.",
+                    decimal: false, typed: $afterTyped, refused: $afterRefused
+                ) { await model.setRateAfter($0) }
+            }
+            DatePicker(
+                "Year starts on",
+                selection: Binding(
+                    get: { yearStartDate },
+                    set: { date in
+                        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+                        Task { await model.setRateYearStart(month: parts.month ?? 1, day: parts.day ?? 1) }
+                    }
+                ),
+                displayedComponents: .date
+            )
+            .font(Typography.body(15))
+            .foregroundStyle(Palette.text)
+            .tint(Palette.accent)
+            Text("Home, the widget and the CarPlay screen show your Business distance in money at this rate, for reference, in the money of your iPhone's region. The year it starts counting again on matters for a lower rate after a distance; the year picked is not kept. The report itself stays in distance. To add the widget: touch and hold the Home Screen, tap Edit, then Add Widget, then Dually.")
                 .font(Typography.body(13))
                 .foregroundStyle(Palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The year's start day, in this year, for the picker.
+    private var yearStartDate: Date {
+        var parts = Calendar.current.dateComponents([.year], from: Date())
+        parts.month = Int(text.rateYearStartMonth)
+        parts.day = Int(text.rateYearStartDay)
+        return Calendar.current.date(from: parts) ?? Date()
+    }
+}
+
+/// One figure of the rate: its name and value, a field, and a button that saves what was typed
+/// or says what is wanted under the field.
+private struct RateField: View {
+    let name: String
+    let shown: String
+    let field: String
+    let placeholder: String
+    let save: String
+    let limits: String
+    let decimal: Bool
+    @Binding var typed: String
+    @Binding var refused: Bool
+    let store: (String) async -> Bool
+
+    var body: some View {
+        HStack {
+            Text(name)
+                .font(Typography.body(15))
+                .foregroundStyle(Palette.text)
+            Spacer()
+            Text(shown)
+                .font(Typography.figure(16))
+                .foregroundStyle(Palette.text)
+        }
+        HStack(spacing: 8) {
+            TextField(placeholder, text: $typed)
+                .keyboardType(decimal ? .decimalPad : .numberPad)
+                .font(Typography.figure(16))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 46)
+                .background(Palette.controlFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityLabel(field)
+            WideButton(title: save, filled: false) {
+                Task {
+                    refused = !(await store(typed))
+                    if !refused { typed = "" }
+                }
+            }
+        }
+        if refused {
+            Text(limits)
+                .font(Typography.body(13))
+                .foregroundStyle(Palette.amber)
         }
     }
 }

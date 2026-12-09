@@ -304,7 +304,7 @@ private fun TodayOrMonthTile(
             MonthLines(
                 month = YearMonth.from(ui.date),
                 figures = ui.figures?.month,
-                centsPerKm = ui.centsPerKm,
+                rate = ui.rate,
                 format = format,
                 bar = false,
             )

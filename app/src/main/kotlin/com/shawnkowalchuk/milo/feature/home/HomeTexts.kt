@@ -9,8 +9,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.shawnkowalchuk.milo.R
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
 import com.shawnkowalchuk.milo.core.designsystem.component.FigureSize
 import com.shawnkowalchuk.milo.core.designsystem.component.FigureText
 import com.shawnkowalchuk.milo.core.designsystem.component.ProgressLine
@@ -104,13 +104,13 @@ internal fun TodayLines(figures: HomeTrips?, size: FigureSize, format: HomeForma
  * The month: its name, its Business kilometres, and under them their share of all the month's
  * kilometres with what they come to in dollars (Shawn, 2026-10-09: "the business dollar value
  * that the person's getting back"). The dollars are the widget's: the month's Business
- * kilometres at the one rate set in Settings, in whole dollars.
+ * distance at the rate set in Settings, in whole money of the phone's country.
  *
  * It is what the month's tile holds with no trip open, and the other side of today's card
  * while one is recorded.
  *
  * @param figures null while the trips are being read. The month's name is known all the same.
- * @param centsPerKm null while the rate has not been read: the share then stands alone.
+ * @param rate null while the rate has not been read: the share then stands alone.
  * @param bar whether the thin line stands between the figure and the words, filled by the
  * share. The tile has it; the card's other side is as high as today's and has no room for it.
  */
@@ -118,7 +118,7 @@ internal fun TodayLines(figures: HomeTrips?, size: FigureSize, format: HomeForma
 internal fun MonthLines(
     month: YearMonth,
     figures: MonthFigures?,
-    centsPerKm: Int?,
+    rate: AllowanceRate?,
     format: HomeFormat,
     bar: Boolean,
 ) {
@@ -134,16 +134,13 @@ internal fun MonthLines(
             percent == null ->
                 stringResource(R.string.home_month_none, stringResource(unitNameRes(format.unit)))
 
-            centsPerKm == null -> stringResource(R.string.home_month_share, percent)
+            rate == null -> stringResource(R.string.home_month_share, percent)
 
             else ->
                 stringResource(
                     R.string.home_month_share_dollars,
                     percent,
-                    formatWholeDollars(
-                        allowanceCents(figures.businessKmTenths, centsPerKm),
-                        format.locale,
-                    ),
+                    formatWholeMoney(figures.cents(rate), format.locale),
                 )
         },
     )

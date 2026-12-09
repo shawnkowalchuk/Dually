@@ -207,7 +207,7 @@ class SettingsStore(val dataStore: DataStore<Preferences>) {
             drivingOffBuiltIn = preferences.readBuiltInSound(TripSound.DRIVING_OFF),
             ownSounds = preferences.readOwnSounds(),
             homeWidgetEnabled = preferences.readHomeWidgetEnabled(),
-            homeWidgetCentsPerKm = preferences.readHomeWidgetCentsPerKm(),
+            allowanceRate = preferences.readAllowanceRate(),
             firstRunStage = preferences.readFirstRunStage(),
             whatsNewSeenVersion = preferences.readWhatsNewSeenVersion(),
             greetingsShown = preferences.readGreetingsShown(),

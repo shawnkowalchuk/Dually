@@ -1,8 +1,8 @@
 package com.shawnkowalchuk.milo.platform.car
 
 import com.shawnkowalchuk.milo.R
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.schedule.categoryWhileRecorded
@@ -11,9 +11,11 @@ import com.shawnkowalchuk.milo.core.util.daySpan
 import com.shawnkowalchuk.milo.core.util.formatDistance
 import com.shawnkowalchuk.milo.core.util.formatMonthName
 import com.shawnkowalchuk.milo.core.util.formatTenths
+import com.shawnkowalchuk.milo.core.util.monthSpan
 import com.shawnkowalchuk.milo.core.util.wholeHoursAndMinutes
 import com.shawnkowalchuk.milo.data.settings.RunningTripCategory
 import com.shawnkowalchuk.milo.data.trip.Trip
+import com.shawnkowalchuk.milo.data.trip.businessCents
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
 import com.shawnkowalchuk.milo.data.trip.todayTrips
 import com.shawnkowalchuk.milo.platform.system.PreflightProblem
@@ -144,36 +146,41 @@ data class BusinessFigures(
  *
  * @param date today, and [zone] the phone's time zone: a trip belongs to the day and the month
  * it started in, as on the Trips screen.
- * @param monthTrips every trip that started in the month of [date], whatever its status.
- * @param centsPerKm the rate set in Settings, or null if the settings could not be read.
+ * @param trips every trip that started from [pricingFromMs] of the month of [date] to the
+ * month's end, whatever its status: the month's, and those its money depends on with a second
+ * rate.
+ * @param rate the rate set in Settings, or null if the settings could not be read.
  */
 class BusinessInput(
     val date: LocalDate,
     val zone: ZoneId,
-    val monthTrips: List<Trip>,
-    val centsPerKm: Int?,
+    val trips: List<Trip>,
+    val rate: AllowanceRate?,
 )
 
 /**
  * The "Business" row's figures. Nothing is counted by a rule of the car's own: today's trips
  * are picked and added up as Home's Today tile does (`todayTrips`, `categoryTotals`), the month
- * as Home's month tile and the report do, and the dollars as the widget does, always from
- * kilometres at the rate per kilometre.
+ * as Home's month tile and the report do, and the money as the widget does (`businessCents`).
  */
 fun businessFigures(input: BusinessInput, locale: Locale, unit: DistanceUnit): BusinessFigures {
     val day = daySpan(input.date, input.zone)
+    val month = monthSpan(YearMonth.from(input.date), input.zone)
+    val monthTrips =
+        input.trips.filter { it.startedAtMs >= month.fromMs && it.startedAtMs < month.untilMs }
     val startedToday =
-        input.monthTrips.filter { it.startedAtMs >= day.fromMs && it.startedAtMs < day.untilMs }
-    val monthInKilometres =
-        categoryTotals(input.monthTrips, DistanceUnit.KILOMETRES).business.tenths
+        monthTrips.filter { it.startedAtMs >= day.fromMs && it.startedAtMs < day.untilMs }
     return BusinessFigures(
         today = formatTenths(todayTrips(startedToday).totals(unit).business.tenths, locale),
         monthName = formatMonthName(YearMonth.from(input.date), locale),
         shortMonthName = input.date.month.getDisplayName(TextStyle.SHORT, locale),
-        month = formatTenths(categoryTotals(input.monthTrips, unit).business.tenths, locale),
+        month = formatTenths(categoryTotals(monthTrips, unit).business.tenths, locale),
         dollars =
-            input.centsPerKm?.let {
-                formatWholeDollars(allowanceCents(monthInKilometres, it), locale)
+            input.rate?.let {
+                formatWholeMoney(
+                    businessCents(input.trips, it, month.fromMs, month.untilMs, input.zone),
+                    locale,
+                )
             },
         unit = unit,
     )

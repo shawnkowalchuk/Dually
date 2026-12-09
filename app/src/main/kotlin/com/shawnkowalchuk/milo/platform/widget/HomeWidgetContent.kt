@@ -1,8 +1,9 @@
 package com.shawnkowalchuk.milo.platform.widget
 
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
-import com.shawnkowalchuk.milo.core.allowance.formatCentsPerKm
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.allowance.formatRate
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
+import com.shawnkowalchuk.milo.core.allowance.yearBeginning
 import com.shawnkowalchuk.milo.core.util.AppLook
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.TimeSpan
@@ -11,7 +12,9 @@ import com.shawnkowalchuk.milo.core.util.formatShortMonthName
 import com.shawnkowalchuk.milo.core.util.localDateOf
 import com.shawnkowalchuk.milo.core.util.monthSpan
 import com.shawnkowalchuk.milo.data.trip.Trip
-import com.shawnkowalchuk.milo.data.trip.categoryTotals
+import com.shawnkowalchuk.milo.data.trip.businessCents
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
+import com.shawnkowalchuk.milo.data.trip.rateYearSpan
 import com.shawnkowalchuk.milo.platform.car.CarScreenContent
 import com.shawnkowalchuk.milo.platform.car.carScreenContent
 import com.shawnkowalchuk.milo.platform.trip.TripActivity
@@ -30,12 +33,14 @@ import java.util.Locale
  * the widget prints them: "Oct $412", "2026 $3,980", "$0.70". For reference only; the report
  * for the accountant shows no dollars.
  *
- * **Always from kilometres, at the rate per kilometre,** whichever unit is chosen in Settings
- * (Shawn's rate is the CRA's kind of rate, which is set per kilometre). The dollars are worked
- * out exactly as before there was a choice of unit, so choosing miles cannot move them by a
- * cent.
+ * **At the rate set in Settings, in its own unit** (`businessCents`): a rate a kilometre or a
+ * mile, with a second rate after a distance in the rate's year (since 2026-12-09). The unit
+ * distances are shown in does not move them by a cent. The money is the phone's country's.
  *
- * @param rate the rate they are priced at, in dollars a kilometre, for the widget to name.
+ * @param yearLabel the rate year's name: "2026", or "2026–27" for a year that does not start on
+ * 1 January.
+ * @param rate the first rate, written to the cent, for the widget to name: "£0.55".
+ * @param rateUnit the unit [rate] is a rate of.
  */
 data class WidgetDollars(
     val monthLabel: String,
@@ -43,6 +48,7 @@ data class WidgetDollars(
     val yearLabel: String,
     val year: String,
     val rate: String,
+    val rateUnit: DistanceUnit = DistanceUnit.KILOMETRES,
 )
 
 /**
@@ -64,16 +70,16 @@ data class HomeWidgetContent(
 /**
  * The widget's content for one moment.
  *
- * @param yearTrips the trips that started this year, in any state, or null if not known. Only
- * the counted Business ones are priced, added up as every total in MilO is (`categoryTotals`).
- * @param centsPerKm the rate set in Settings, or null if the settings could not be read.
+ * @param yearTrips the trips that started from [pricingFromMs] of now on, in any state, or null
+ * if not known. Only the counted Business ones are priced.
+ * @param rate the rate set in Settings, or null if the settings could not be read.
  * @param unit the unit chosen in Settings. The trip's distance is shown in it; the dollars do
  * not depend on it.
  */
 fun homeWidgetContent(
     activity: TripActivity,
     yearTrips: List<Trip>?,
-    centsPerKm: Int?,
+    rate: AllowanceRate?,
     nowMs: Long,
     zone: ZoneId,
     locale: Locale,
@@ -92,43 +98,56 @@ fun homeWidgetContent(
         ),
     tripStartedAtMs = activity.trip?.startedAtMs,
     dollars =
-        if (yearTrips != null && centsPerKm != null) {
-            widgetDollars(yearTrips, centsPerKm, nowMs, zone, locale)
+        if (yearTrips != null && rate != null) {
+            widgetDollars(yearTrips, rate, nowMs, zone, locale)
         } else {
             null
         },
 )
 
-/** The span of the calendar year that [nowMs] falls in, in [zone]: the widget's trips. */
+/**
+ * The trips the widget reads: from [pricingFromMs] of now, which holds every rate year's start
+ * whatever day it is, to the end of this calendar year.
+ */
 fun yearSpanOf(nowMs: Long, zone: ZoneId): TimeSpan {
     val year = localDateOf(nowMs, zone).year
-    return daysSpan(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), zone)
+    return TimeSpan(
+        pricingFromMs(nowMs, zone),
+        daysSpan(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), zone).untilMs,
+    )
 }
 
+/** The rate year's name: "2026", or "2026–27" for one that starts after 1 January. */
+fun rateYearLabel(firstDay: LocalDate): String =
+    if (firstDay.monthValue == 1 && firstDay.dayOfMonth == 1) {
+        firstDay.year.toString()
+    } else {
+        String.format(Locale.ROOT, "%d–%02d", firstDay.year, (firstDay.year + 1) % YEARS_IN_CENTURY)
+    }
+
+private const val YEARS_IN_CENTURY = 100
+
 private fun widgetDollars(
-    yearTrips: List<Trip>,
-    centsPerKm: Int,
+    trips: List<Trip>,
+    rate: AllowanceRate,
     nowMs: Long,
     zone: ZoneId,
     locale: Locale,
 ): WidgetDollars {
     val month = YearMonth.from(localDateOf(nowMs, zone))
-    val monthStartMs = monthSpan(month, zone).fromMs
-    val inMonth = yearTrips.filter { it.startedAtMs >= monthStartMs }
+    val monthSpan = monthSpan(month, zone)
+    val yearSpan = rateYearSpan(nowMs, rate.yearStart, zone)
 
-    // In kilometres, whatever unit is shown: the rate is a rate per kilometre.
-    fun priced(trips: List<Trip>): String = formatWholeDollars(
-        allowanceCents(
-            categoryTotals(trips, DistanceUnit.KILOMETRES).business.tenths,
-            centsPerKm,
-        ),
+    fun priced(span: TimeSpan): String = formatWholeMoney(
+        businessCents(trips, rate, span.fromMs, span.untilMs, zone),
         locale,
     )
     return WidgetDollars(
         monthLabel = formatShortMonthName(month, locale),
-        month = priced(inMonth),
-        yearLabel = month.year.toString(),
-        year = priced(yearTrips),
-        rate = formatCentsPerKm(centsPerKm, locale),
+        month = priced(monthSpan),
+        yearLabel = rateYearLabel(rate.yearStart.yearBeginning(localDateOf(nowMs, zone))),
+        year = priced(yearSpan),
+        rate = formatRate(rate.cents, locale),
+        rateUnit = rate.unit,
     )
 }

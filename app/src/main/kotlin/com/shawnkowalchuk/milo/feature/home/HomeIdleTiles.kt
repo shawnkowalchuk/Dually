@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.shawnkowalchuk.milo.R
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.designsystem.component.AttentionTile
 import com.shawnkowalchuk.milo.core.designsystem.component.FigureSize
 import com.shawnkowalchuk.milo.core.designsystem.component.HeroActionTile
@@ -41,7 +42,7 @@ internal fun IdleTiles(shown: HomeShown, actions: HomeActions, format: HomeForma
             MonthTile(
                 YearMonth.from(ui.date),
                 ui.figures?.month,
-                ui.centsPerKm,
+                ui.rate,
                 format,
                 half,
                 actions.onOpenTrips,
@@ -75,7 +76,7 @@ internal fun IdleTiles(shown: HomeShown, actions: HomeActions, format: HomeForma
 private fun MonthTile(
     month: YearMonth,
     figures: MonthFigures?,
-    centsPerKm: Int?,
+    rate: AllowanceRate?,
     format: HomeFormat,
     modifier: Modifier,
     onOpenTrips: () -> Unit,
@@ -87,7 +88,7 @@ private fun MonthTile(
         padding = TilePadding.EVEN,
         press = TilePress(stringResource(R.string.home_open_trips), onOpenTrips),
     ) {
-        MonthLines(month, figures, centsPerKm, format, bar = true)
+        MonthLines(month, figures, rate, format, bar = true)
     }
 }
 

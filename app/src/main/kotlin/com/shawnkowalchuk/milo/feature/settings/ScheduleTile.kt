@@ -55,9 +55,9 @@ import java.time.DayOfWeek
  * them agree, which that button does, and then to press the line.
  *
  * **Every time can also be set to the minute:** pressing a start or an end opens the time
- * picker, as before. A slider moves in quarters of an hour between 4 AM and 10 PM; hours that
- * were picked outside that, and are stored, are shown on a line of the whole day
- * ([hoursScale]). A picked time that is refused is said under the hours it was picked for.
+ * picker, as before. A slider moves in quarters of an hour over the whole day, midnight to
+ * midnight ([WHOLE_DAY_SCALE], since 2026-12-09; it was 4 AM to 10 PM). A picked time that is
+ * refused is said under the hours it was picked for.
  */
 @Composable
 internal fun ScheduleTile(state: SettingsUiState.Ready, actions: ScheduleActions) {
@@ -87,7 +87,7 @@ internal fun ScheduleTile(state: SettingsUiState.Ready, actions: ScheduleActions
         }
     // One line for every slider of the tile, and the same one from the moment a handle is
     // taken until it is let go.
-    val scale = hold.held?.scale ?: hoursScale(shown)
+    val scale = hold.held?.scale ?: WHOLE_DAY_SCALE
 
     val sliding =
         HoursSliding(

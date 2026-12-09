@@ -30,6 +30,7 @@ import com.shawnkowalchuk.milo.data.eventlog.EventCategory
 import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.settings.RunningTripCategory
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.data.trip.vehicleOdometers
 import com.shawnkowalchuk.milo.platform.system.SetupChecklist
 import com.shawnkowalchuk.milo.platform.system.needsAttention
@@ -402,11 +403,15 @@ class TripStatusScreen(
             val span = monthSpan(YearMonth.from(date), zone)
             try {
                 combine(
-                    trips.observeTripsStartedBetween(span.fromMs, span.untilMs),
+                    // From before the rate's year began, for a second rate (BusinessMoney.kt).
+                    trips.observeTripsStartedBetween(
+                        pricingFromMs(span.fromMs, zone),
+                        span.untilMs,
+                    ),
                     storedSettings(),
                     shownUnit,
                 ) { monthTrips, stored, unit ->
-                    val input = BusinessInput(date, zone, monthTrips, stored?.homeWidgetCentsPerKm)
+                    val input = BusinessInput(date, zone, monthTrips, stored?.allowanceRate)
                     businessFigures(input, locale(), unit)
                 }.collect { business.value = it }
             } catch (cancelled: CancellationException) {
