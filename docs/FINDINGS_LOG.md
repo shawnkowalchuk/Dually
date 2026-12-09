@@ -12,6 +12,19 @@
 
 ---
 
+## 2026-12-09 — `[FEATURE]` Money of the phone's country, a rate a mile, a second rate and a rate year; hours around the clock
+
+**What changed.** A driver in the UK (Dually 0.3.4, Pixel 9 Pro) wrote: £ not $, a rate a mile, 55p for the first 10,000 miles a year then 45p, and Business "24/7" because night trips (10 PM to 4 AM) were saved as Personal. Shawn's answers, for both phones: the sign comes from the phone's country; the rate is typed in the unit shown; an optional second rate after a distance a year; the year starts on 1 January unless the driver picks another day (a tax year such as 6 April); and no 24/7 switch, "the hours slider is enough". So: `AllowanceRate` replaces the bare cents a kilometre everywhere (Settings on both phones, Home, Trips, the widget, Android Auto, the iPhone's widget and CarPlay); `businessCents` prices a span with the rate year's earlier distance; Android's slider is the whole day; and hours that end at 23:59 run to midnight and on into a next day tracked from 00:00. See the encyclopedia, [Home-screen widget](APP_ENCYCLOPEDIA.md#home-screen-widget) and [Schedule and Business/Personal](APP_ENCYCLOPEDIA.md#schedule-and-businesspersonal).
+
+**Why it is built this way.**
+- **The first rate keeps its key** (`home_widget_cents_per_km`): every phone's stored rate reads as it was, in kilometres. A new unit key says which unit the figures are in; it is absent for every rate stored before, which means kilometres.
+- **A rate's figures are all in one unit.** Typing a rate while the other unit is shown first converts the stored rate (`inUnit`, rounded to the cent and the whole distance). Mixing a rate a mile with a distance in kilometres would make the second rate start at the wrong place.
+- **Pricing is exact whole numbers in millimetres** (a mile is exactly 1,609,344 mm), so 10,000 miles is the line to the millimetre and the money is rounded once per figure, as before.
+- **A month needs the distance before it.** With a second rate a month's money depends on the rate year's earlier trips, so Home, Trips and the car read from 1 January of the year before (the earliest a rate year can start for any span in this year). One query more on Trips (the trips before the month); no Room change.
+- **23:59 runs to midnight** rather than allowing an end of 24:00: `LocalTime` has no 24:00, and the stored hours, the backup and the iPhone all already take 23:59. The old rule (a trip starting at 23:59 is Personal) had a test saying so; it now says the opposite on purpose.
+- **The year-start picker opens on 2027**, a year without 29 February, instead of reading today's date in the composable: only MilO's own clock reads the phone's clock (`WallClockReadersTest`).
+- **Still to do from the same email:** Shawn's other request of the day, extra trip categories that a tap cycles through, each with its own total on Trips (the report and the money stay Business only), is a separate change.
+
 ## Entry types
 
 - **`[CHANGE]`** — something was built, modified, or removed

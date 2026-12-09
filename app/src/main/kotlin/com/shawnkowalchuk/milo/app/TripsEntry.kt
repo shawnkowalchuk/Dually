@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.trip.TripCorrections
 import com.shawnkowalchuk.milo.feature.tripgraph.TripGraphScreen
@@ -52,9 +53,9 @@ internal fun TripsEntry(
                             unit = container.shownUnit.unit,
                             // The rate Home and the widget price the month at; none while the
                             // settings cannot be read.
-                            centsPerKm =
+                            rate =
                                 container.settingsStore.settings
-                                    .map<MiloSettings, Int?> { it.homeWidgetCentsPerKm }
+                                    .map<MiloSettings, AllowanceRate?> { it.allowanceRate }
                                     .catch { if (it is IOException) emit(null) else throw it },
                             sentReports = container.sentReportRepository.observeSent(),
                             lookUpAddresses = container.tripAddresses::catchUp,

@@ -1,11 +1,19 @@
 package com.shawnkowalchuk.milo.ios
 
+import com.shawnkowalchuk.milo.core.allowance.DEFAULT_RATE_AFTER
 import com.shawnkowalchuk.milo.core.allowance.MAX_CENTS_PER_KM
 import com.shawnkowalchuk.milo.core.allowance.MIN_CENTS_PER_KM
+import com.shawnkowalchuk.milo.core.allowance.RateYearStart
+import com.shawnkowalchuk.milo.core.allowance.SecondRate
+import com.shawnkowalchuk.milo.core.allowance.centsIn
+import com.shawnkowalchuk.milo.core.allowance.formatRate
+import com.shawnkowalchuk.milo.core.allowance.isValidYearStart
 import com.shawnkowalchuk.milo.core.allowance.parseCentsPerKm
+import com.shawnkowalchuk.milo.core.allowance.parseRateAfter
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.schedule.areValidHours
 import com.shawnkowalchuk.milo.core.text.Locale
+import com.shawnkowalchuk.milo.core.text.formatText
 import com.shawnkowalchuk.milo.core.time.DayOfWeek
 import com.shawnkowalchuk.milo.core.time.secondsIntoDay
 import com.shawnkowalchuk.milo.core.time.timeOfSecondOfDay
@@ -23,12 +31,12 @@ import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.settings.PARKED_LIMIT_CHOICE
 import com.shawnkowalchuk.milo.data.settings.REMINDER_DAYS
 import com.shawnkowalchuk.milo.data.settings.SettingsStore
+import com.shawnkowalchuk.milo.data.settings.changeAllowanceRate
 import com.shawnkowalchuk.milo.data.settings.isEmailAddress
 import com.shawnkowalchuk.milo.data.settings.isReportText
 import com.shawnkowalchuk.milo.data.settings.reportTextOrNull
 import com.shawnkowalchuk.milo.data.settings.setDistanceAdjustSteps
 import com.shawnkowalchuk.milo.data.settings.setDistanceUnit
-import com.shawnkowalchuk.milo.data.settings.setHomeWidgetCentsPerKm
 import com.shawnkowalchuk.milo.data.settings.setHomeWidgetEnabled
 import com.shawnkowalchuk.milo.data.settings.setLook
 import com.shawnkowalchuk.milo.data.settings.setNothingRecordedEnabled
@@ -100,14 +108,43 @@ class IosSettings internal constructor(
     suspend fun setWidget(on: Boolean) = change { settings.setHomeWidgetEnabled(on) }
 
     /**
-     * The widget's rate as typed in dollars a kilometre ("0.70"), as Android's field takes it.
-     * Returns false, storing nothing, for what is not a rate between its limits.
+     * The rate as typed in money a kilometre or a mile, whichever unit is shown ("0.70"), as
+     * Android's field takes it. Returns false, storing nothing, for what is not a rate between
+     * its limits.
      */
     suspend fun setWidgetRate(typed: String): Boolean {
         val cents = parseCentsPerKm(typed) ?: return false
-        if (cents !in MIN_CENTS_PER_KM..MAX_CENTS_PER_KM) return false
-        change { settings.setHomeWidgetCentsPerKm(cents) }
+        change { settings.changeAllowanceRate { it.copy(cents = cents) } }
         return true
+    }
+
+    /** The second rate's switch (2026-12-09): on, the first rate's after 10,000; off, none. */
+    suspend fun setSecondRate(on: Boolean) = change {
+        settings.changeAllowanceRate {
+            it.copy(second = if (on) SecondRate(it.cents, DEFAULT_RATE_AFTER) else null)
+        }
+    }
+
+    /** The second rate as typed; false, storing nothing, for what is not a rate. */
+    suspend fun setSecondRateTyped(typed: String): Boolean {
+        val cents = parseCentsPerKm(typed) ?: return false
+        change { settings.changeAllowanceRate { it.copy(second = it.second?.copy(cents = cents)) } }
+        return true
+    }
+
+    /** The distance a year at the first rate, as typed; false for what is not one. */
+    suspend fun setRateAfter(typed: String): Boolean {
+        val after = parseRateAfter(typed) ?: return false
+        change { settings.changeAllowanceRate { it.copy(second = it.second?.copy(after = after)) } }
+        return true
+    }
+
+    /** The day the rate's year starts on (1 to 12, 1 to 31); February 29 is kept as the 28th. */
+    suspend fun setRateYearStart(month: Int, day: Int): SettingsText = change {
+        val kept = if (month == 2 && day == 29) 28 else day
+        if (isValidYearStart(month, kept)) {
+            settings.changeAllowanceRate { it.copy(yearStart = RateYearStart(month, kept)) }
+        }
     }
 
     /**
@@ -209,6 +246,8 @@ class IosSettings internal constructor(
     private fun text(now: MiloSettings): SettingsText {
         val localeNow = locale()
         val twentyFour = !usesTwelveHourClock(localeNow)
+        val rate = now.allowanceRate
+        val rateUnit = if (rate.unit == DistanceUnit.MILES) "mi" else "km"
         val unit = now.distanceUnit
         val schedule = now.schedule
         val tracked = DayOfWeek.entries.filter { schedule.on(it).tracked }
@@ -281,10 +320,33 @@ class IosSettings internal constructor(
             dailyCheckMinute = now.nothingRecorded.checkAt.secondsIntoDay() / SECONDS_PER_MINUTE,
             dailyCheckTime = formatClockTime(now.nothingRecorded.checkAt, localeNow, twentyFour),
             widgetOn = now.homeWidgetEnabled,
-            widgetRate = dollars(now.homeWidgetCentsPerKm) + "/km",
-            widgetRateTyped = dollars(now.homeWidgetCentsPerKm).removePrefix("$"),
-            widgetRateLimits = "Type the dollars a kilometre, such as 0.70: from " +
-                dollars(MIN_CENTS_PER_KM) + " to " + dollars(MAX_CENTS_PER_KM) + ".",
+            widgetRate = formatRate(rate.cents, localeNow) + "/" + rateUnit,
+            widgetRateField =
+                if (now.distanceUnit == DistanceUnit.MILES) "Rate a mile" else "Rate a kilometre",
+            widgetRateLimits = "Type the rate, such as 0.70: from " +
+                formatRate(MIN_CENTS_PER_KM, localeNow) + " to " +
+                formatRate(MAX_CENTS_PER_KM, localeNow) + ".",
+            widgetRateOtherUnit =
+                if (rate.unit == now.distanceUnit) {
+                    null
+                } else {
+                    val other = if (now.distanceUnit == DistanceUnit.MILES) "mile" else "km"
+                    val own = if (rate.unit == DistanceUnit.MILES) "mile" else "km"
+                    "${formatRate(rate.cents, localeNow)} per $own is " +
+                        "${formatRate(
+                            centsIn(rate.cents, rate.unit, now.distanceUnit),
+                            localeNow,
+                        )} per $other"
+                },
+            secondRateOn = rate.second != null,
+            secondRate = rate.second?.let { formatRate(it.cents, localeNow) + "/" + rateUnit },
+            rateAfter = rate.second?.let {
+                formatText(localeNow, "%,d", it.after) +
+                    " $rateUnit a year"
+            },
+            rateAfterField = "Business $rateUnit a year at the first rate",
+            rateYearStartMonth = rate.yearStart.month,
+            rateYearStartDay = rate.yearStart.day,
         )
     }
 
@@ -300,10 +362,6 @@ class IosSettings internal constructor(
             }
         return "$day$suffix"
     }
-
-    /** "$0.70": cents written as dollars, as Android's rate tile writes them. */
-    private fun dollars(cents: Int): String =
-        "$" + (cents / 100) + "." + (cents % 100).toString().padStart(2, '0')
 
     private companion object {
         const val SECONDS_PER_MINUTE = 60
@@ -397,9 +455,19 @@ data class SettingsText(
     val dailyCheckOn: Boolean,
     val dailyCheckMinute: Int,
     val dailyCheckTime: String,
-    /** The home-screen widget: its switch, "$0.70/km", "0.70" for the field, and its limits. */
+    /** The home-screen widget: its switch, the rate ("$0.70/km"), the field's name, its limits. */
     val widgetOn: Boolean,
     val widgetRate: String,
-    val widgetRateTyped: String,
+    val widgetRateField: String,
     val widgetRateLimits: String,
+    /** A rate stored in the other unit: "$0.70 per km is $1.13 per mile"; null if it is not. */
+    val widgetRateOtherUnit: String?,
+    /** The second rate (2026-12-09): its switch, "£0.45/mi", and "10,000 mi a year". */
+    val secondRateOn: Boolean,
+    val secondRate: String?,
+    val rateAfter: String?,
+    val rateAfterField: String,
+    /** The day the rate's year starts on: 1 to 12, and 1 to 31. */
+    val rateYearStartMonth: Int,
+    val rateYearStartDay: Int,
 )

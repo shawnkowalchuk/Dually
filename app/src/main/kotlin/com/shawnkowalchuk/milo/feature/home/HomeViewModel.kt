@@ -13,6 +13,7 @@ import com.shawnkowalchuk.milo.data.trip.ON_HOME
 import com.shawnkowalchuk.milo.data.trip.TripCorrection
 import com.shawnkowalchuk.milo.data.trip.TripCorrections
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.data.trip.serviceAlertsOf
 import com.shawnkowalchuk.milo.platform.reminder.monthToRemindOf
 import com.shawnkowalchuk.milo.platform.system.SetupChecklist
@@ -134,7 +135,8 @@ class HomeViewModel(
     /**
      * Today's finished trips and the month's figures, null until they have been read. They
      * follow storage: a trip that ends, or is changed on the Trips screen, shows by itself.
-     * Only the trips that started in this month are read.
+     * The trips that started in this month are read, and those before it that its money
+     * depends on.
      */
     // flatMapLatest is how a Flow switches to a new query when the day changes. It is marked
     // experimental by the coroutines library and has no stable equivalent.
@@ -146,7 +148,11 @@ class HomeViewModel(
                 // The unit is joined to the trips, not to the day: choosing another one adds
                 // the same trips up again, and reads nothing.
                 combine(
-                    trips.observeTripsStartedBetween(span.fromMs, span.untilMs),
+                    // From before the rate's year began, for its money (BusinessMoney.kt).
+                    trips.observeTripsStartedBetween(
+                        pricingFromMs(span.fromMs, now.zone),
+                        span.untilMs,
+                    ),
                     sources.unit,
                 ) { stored, unit -> homeTrips(now.date, now.zone, stored, unit) }
             }.whileWatched(null)

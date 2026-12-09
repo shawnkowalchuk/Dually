@@ -49,6 +49,34 @@ final class SettingsModel: ObservableObject {
         return stored
     }
 
+    /// The second rate's switch (2026-12-09).
+    func setSecondRate(_ on: Bool) async {
+        await apply { try await self.core.settings.setSecondRate(on: on) }
+        await TripSession.shared.updateWidget(force: true)
+    }
+
+    /// The second rate as typed: false, storing nothing, for what is not a rate.
+    func setSecondRateTyped(_ typed: String) async -> Bool {
+        let stored = (try? await core.settings.setSecondRateTyped(typed: typed))?.boolValue ?? false
+        await load()
+        if stored { await TripSession.shared.updateWidget(force: true) }
+        return stored
+    }
+
+    /// The distance a year at the first rate, as typed: false for what is not one.
+    func setRateAfter(_ typed: String) async -> Bool {
+        let stored = (try? await core.settings.setRateAfter(typed: typed))?.boolValue ?? false
+        await load()
+        if stored { await TripSession.shared.updateWidget(force: true) }
+        return stored
+    }
+
+    /// The day the rate's year starts on.
+    func setRateYearStart(month: Int, day: Int) async {
+        await apply { try await self.core.settings.setRateYearStart(month: Int32(month), day: Int32(day)) }
+        await TripSession.shared.updateWidget(force: true)
+    }
+
     /// One day's own hours, in minutes from midnight; Android's words when they are refused.
     func setDayHours(_ index: Int, start: Int, end: Int) async {
         let stored = (try? await core.settings.setDayHours(

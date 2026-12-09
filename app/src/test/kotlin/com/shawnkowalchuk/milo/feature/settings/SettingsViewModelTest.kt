@@ -2,6 +2,7 @@ package com.shawnkowalchuk.milo.feature.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.schedule.DEFAULT_WORK_SCHEDULE
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.data.eventlog.EventCategory
@@ -10,7 +11,7 @@ import com.shawnkowalchuk.milo.data.settings.BuiltInSound
 import com.shawnkowalchuk.milo.data.settings.SettingsStore
 import com.shawnkowalchuk.milo.data.settings.SoundChoice
 import com.shawnkowalchuk.milo.data.settings.TripSound
-import com.shawnkowalchuk.milo.data.settings.setHomeWidgetCentsPerKm
+import com.shawnkowalchuk.milo.data.settings.setAllowanceRate
 import com.shawnkowalchuk.milo.data.settings.setParkedLimitSeconds
 import com.shawnkowalchuk.milo.data.settings.sound
 import com.shawnkowalchuk.milo.data.settings.useBuiltInSound
@@ -205,7 +206,7 @@ class SettingsViewModelTest {
         val file = FakeSettingsFile()
         val viewModel = viewModel(file)
         SettingsStore(file).setMinimumTripDistanceMetres(300)
-        SettingsStore(file).setHomeWidgetCentsPerKm(73)
+        SettingsStore(file).setAllowanceRate(AllowanceRate(73))
         val before = SettingsStore(file).current()
 
         viewModel.onDistanceUnit(DistanceUnit.MILES)

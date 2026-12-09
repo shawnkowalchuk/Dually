@@ -11,5 +11,5 @@
 // to App Store Connect, whichever phone it is for. Neither store takes a number twice, and
 // Android never installs a lower one over a higher one. Build 17 is the first both phones share
 // (Android had used 1 to 16, the iPhone 1 to 11).
-MARKETING_VERSION = 1.0.1
+MARKETING_VERSION = 1.0.2
 CURRENT_PROJECT_VERSION = 17

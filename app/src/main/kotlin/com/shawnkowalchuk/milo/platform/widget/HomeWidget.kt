@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.SystemClock
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.util.AppLook
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.localDateOf
@@ -134,7 +135,7 @@ class HomeWidget(
                     homeWidgetContent(
                         activity.value,
                         yearTrips,
-                        stored?.homeWidgetCentsPerKm,
+                        stored?.allowanceRate,
                         clock(),
                         zone(),
                         locale(),
@@ -242,10 +243,10 @@ class HomeWidget(
      * The rate set in Settings, or null once the settings file has turned out to be unreadable,
      * and the look (since 2026-11-12), which then stays as it was last read.
      */
-    private fun stored(): Flow<Pair<Int?, AppLook>> = settings.settings
-        .map<MiloSettings, Pair<Int?, AppLook>> {
+    private fun stored(): Flow<Pair<AllowanceRate?, AppLook>> = settings.settings
+        .map<MiloSettings, Pair<AllowanceRate?, AppLook>> {
             look = it.look
-            it.homeWidgetCentsPerKm to it.look
+            it.allowanceRate to it.look
         }.distinctUntilChanged()
         .catch { unreadable ->
             if (unreadable !is IOException) throw unreadable

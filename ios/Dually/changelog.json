@@ -1,13 +1,34 @@
 {
   "releases": [
     {
-      "version": "1.0.1",
+      "version": "1.0.2",
       "date": null,
       "changes": [
         {
           "kind": "new",
+          "title": "Your own money and a rate per mile",
+          "body": "The rate in Settings is now in the money of your phone's country (£ in the UK, € in Ireland) and, with miles chosen, a rate a mile. You can also add a lower rate after a distance each year, such as 55p for the first 10,000 miles and 45p after, and pick the day the year starts on (1 January unless you change it)."
+        },
+        {
+          "kind": "improved",
+          "title": "Work hours around the clock",
+          "body": "A day's work hours can now be set from midnight to midnight. Hours that end at 23:59 run to midnight, and into the next day when it starts at 00:00, so night shifts and every-day work count as Business without a gap."
+        },
+        {
+          "kind": "new",
+          "title": "A sent report counts on every phone",
+          "body": "With the online backup, a report sent from one phone counts on all of them: no reminder for that month, and its trips are locked on every phone."
+        }
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
           "title": "One logbook on all your phones",
-          "body": "With the online backup, every phone signed in to the same account now shares one logbook: trips recorded on your iPhone and on an Android phone show up on both, and a change made on one phone reaches the others. A report sent from one phone counts on all of them: no reminder for that month, and its trips are locked on every phone."
+          "body": "With the online backup, every phone signed in to the same account now shares one logbook: trips recorded on your iPhone and on an Android phone show up on both, and a change made on one phone reaches the others."
         },
         {
           "kind": "new",

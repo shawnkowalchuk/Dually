@@ -2,7 +2,7 @@ package com.shawnkowalchuk.milo.feature.trips
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.localDateOf
@@ -17,7 +17,9 @@ import com.shawnkowalchuk.milo.data.trip.Trip
 import com.shawnkowalchuk.milo.data.trip.TripCorrection
 import com.shawnkowalchuk.milo.data.trip.TripCorrections
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.businessCents
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.platform.address.OpenTripStart
 import com.shawnkowalchuk.milo.platform.trip.TripActivity
 import java.time.LocalDate
@@ -112,7 +114,7 @@ class TripsViewModel(
     openTripStart: StateFlow<OpenTripStart?>,
     sentReports: Flow<List<SentReport>>,
     unit: StateFlow<DistanceUnit>,
-    centsPerKm: Flow<Int?> = flowOf(null),
+    rate: Flow<AllowanceRate?> = flowOf(null),
     private val lookUpAddresses: (reason: String) -> Unit,
     private val clock: () -> Long,
     private val zone: () -> ZoneId,
@@ -139,7 +141,8 @@ class TripsViewModel(
         val zone: ZoneId,
         val trips: List<Trip>,
         val unit: DistanceUnit,
-        val centsPerKm: Int? = null,
+        val rate: AllowanceRate? = null,
+        val before: List<Trip> = emptyList(),
     )
 
     private val choice = MutableStateFlow(openingChoice())
@@ -157,8 +160,13 @@ class TripsViewModel(
                 combine(
                     trips.observeTripsStartedBetween(span.fromMs, span.untilMs),
                     unit,
-                    centsPerKm,
-                ) { read, shownIn, rate -> MonthTrips(month, zone, read, shownIn, rate) }
+                    rate,
+                    // The trips before the month in its rate year count towards a second rate's
+                    // distance (BusinessMoney.kt).
+                    trips.observeTripsStartedBetween(pricingFromMs(span.fromMs, zone), span.fromMs),
+                ) { read, shownIn, rate, before ->
+                    MonthTrips(month, zone, read, shownIn, rate, before)
+                }
             }
 
     val state: StateFlow<TripsUiState> =
@@ -196,12 +204,16 @@ class TripsViewModel(
                         categoryTotals(read.trips, sentIn).business.tenths
                     }
                 }
-            // Priced as Home prices the month (since 2026-10-16): Business kilometres at the rate.
+            // Priced as Home prices the month (since 2026-10-16): Business distance at the rate.
             val cents =
-                read.centsPerKm?.takeIf { summary != null }?.let { rate ->
-                    allowanceCents(
-                        categoryTotals(read.trips, DistanceUnit.KILOMETRES).business.tenths,
+                read.rate?.takeIf { summary != null }?.let { rate ->
+                    val span = monthSpan(read.month, read.zone)
+                    businessCents(
+                        read.before + read.trips,
                         rate,
+                        span.fromMs,
+                        span.untilMs,
+                        read.zone,
                     )
                 }
             chosen.toUiState(summary, submission, changed, read.unit).copy(businessCents = cents)

@@ -1,7 +1,6 @@
 package com.shawnkowalchuk.milo.ios
 
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
 import com.shawnkowalchuk.milo.core.io.IOException
 import com.shawnkowalchuk.milo.core.odometer.formatOdometer
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
@@ -24,7 +23,9 @@ import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.settings.SettingsStore
 import com.shawnkowalchuk.milo.data.settings.setRunningTripCategory
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.businessCents
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.data.trip.todayTrips
 import com.shawnkowalchuk.milo.data.trip.vehicleOdometers
 import com.shawnkowalchuk.milo.feature.car.englishCarFormat
@@ -154,13 +155,15 @@ class IosCar internal constructor(
         val month = monthOf(nowMs, zone)
         val span = monthSpan(month, zone)
         val day = daySpan(localDateOf(nowMs, zone), zone)
-        val monthTrips = try {
-            trips.observeTripsStartedBetween(span.fromMs, span.untilMs).first()
+        // From before the rate's year began, for a second rate (BusinessMoney.kt).
+        val read = try {
+            trips.observeTripsStartedBetween(pricingFromMs(span.fromMs, zone), span.untilMs).first()
         } catch (failed: IOException) {
             val what = "The CarPlay screen could not read the month's trips"
             eventLog.add(clock(), EventCategory.ERROR, what, failed.stackTraceToString())
             return unknown
         }
+        val monthTrips = read.filter { it.startedAtMs >= span.fromMs }
         val startedToday = monthTrips.filter {
             it.startedAtMs >= day.fromMs &&
                 it.startedAtMs < day.untilMs
@@ -185,11 +188,8 @@ class IosCar internal constructor(
             )
             return joined(joined(today, monthWords, locale), odo, locale)
         }
-        val dollars = formatWholeDollars(
-            allowanceCents(
-                categoryTotals(monthTrips, DistanceUnit.KILOMETRES).business.tenths,
-                stored.homeWidgetCentsPerKm,
-            ),
+        val dollars = formatWholeMoney(
+            businessCents(read, stored.allowanceRate, span.fromMs, span.untilMs, zone),
             locale,
         )
         val monthWords = englishCarFormat(

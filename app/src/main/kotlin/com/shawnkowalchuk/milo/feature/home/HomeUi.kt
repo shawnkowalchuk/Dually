@@ -1,5 +1,6 @@
 package com.shawnkowalchuk.milo.feature.home
 
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.service.ServiceAlert
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -27,8 +28,8 @@ import java.time.YearMonth
  * @param odometers each paired vehicle's odometer now, as Settings shows it (since 2026-10-09),
  * and whether the trip being recorded is moving it (since 2026-10-10), or null while the
  * settings and the trips are being read, or the settings cannot be.
- * @param centsPerKm the rate the month's Business dollars are priced at, the one set in
- * Settings for the widget, or null while the settings have not been read or cannot be.
+ * @param rate the rate the month's Business money is priced at, the one set in Settings for
+ * the widget, or null while the settings have not been read or cannot be.
  * @param serviceAlerts the service items that are soon or due (since 2026-10-16), for Home's
  * tile; none while they are being read.
  */
@@ -42,7 +43,7 @@ internal data class HomeUi(
     val nowMs: Long,
     val unit: DistanceUnit,
     val odometers: List<HomeOdometer>? = null,
-    val centsPerKm: Int? = null,
+    val rate: AllowanceRate? = null,
     val batterySaverOn: Boolean = false,
     val runningChoice: RunningTripCategory? = null,
     val schedule: WorkSchedule? = null,
@@ -112,6 +113,6 @@ internal fun homeUi(now: HomeNow, read: HomeRead): HomeUi = HomeUi(
     batterySaverOn = read.batterySaverOn,
     runningChoice = now.stored?.runningTripCategory,
     schedule = now.stored?.schedule,
-    centsPerKm = now.stored?.homeWidgetCentsPerKm,
+    rate = now.stored?.allowanceRate,
     serviceAlerts = read.serviceAlerts,
 )
