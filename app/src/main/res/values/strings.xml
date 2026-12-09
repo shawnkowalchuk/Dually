@@ -532,6 +532,7 @@
     <string name="trips_action_edit">Edit trip</string>
     <string name="trips_action_mark_business">Mark as Business</string>
     <string name="trips_action_mark_personal">Mark as Personal</string>
+    <string name="trips_action_mark_own">Mark as %1$s</string>
     <string name="trips_action_delete">Delete trip</string>
     <string name="trips_action_restore">Restore</string>
     <string name="trips_action_count">Count this trip</string>
@@ -1152,5 +1153,6 @@
         will be saved as, as Home's Business/Personal pill does. It names what a press makes it.
     -->
     <string name="car_make_personal">Make Personal</string>
+    <string name="car_make_own">Make %1$s</string>
     <string name="car_make_business">Make Business</string>
 </resources>

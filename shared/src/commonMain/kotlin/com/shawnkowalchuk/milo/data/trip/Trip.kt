@@ -138,4 +138,7 @@ data class Trip(
     val homePhone: String? = null,
     val homeTripId: Long? = null,
     val changeHistory: String? = null,
+    // One's own category (2026-12-09), by name; null for plain Business or Personal, which
+    // [category] says. Added by the migration from version 9.
+    val categoryName: String? = null,
 )

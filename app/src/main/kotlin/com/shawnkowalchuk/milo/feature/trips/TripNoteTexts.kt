@@ -2,6 +2,7 @@ package com.shawnkowalchuk.milo.feature.trips
 
 import com.shawnkowalchuk.milo.R
 import com.shawnkowalchuk.milo.core.designsystem.text.categoryWordsRes
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.data.report.MonthSubmission
 import com.shawnkowalchuk.milo.data.trip.ByHandMark
@@ -72,7 +73,11 @@ internal sealed interface TripAction {
     data object Label : TripAction
 
     /** Marks the trip as [category], whatever the work schedule made of it. */
-    data class Mark(val category: TripCategory) : TripAction
+    // Marks the trip [category], in one's own category [name] if it is one (2026-12-09).
+    data class Mark(val category: TripCategory, val name: String? = null) : TripAction {
+        /** The choice the press makes. */
+        val choice: CategoryChoice get() = CategoryChoice(category, name)
+    }
 
     /** Brings back the change another phone's later change replaced (ADR-017). */
     data object PutBack : TripAction
@@ -105,7 +110,7 @@ internal fun TripLine.actions(pressed: Boolean): List<TripAction> {
         if (shown) {
             if (editable) add(TripAction.Edit)
             add(TripAction.Label)
-            markableAs.forEach { add(TripAction.Mark(it)) }
+            markableAs.forEach { add(TripAction.Mark(it.kind, it.name)) }
             if (canPutBack) add(TripAction.PutBack)
         }
         if (change != null) add(TripAction.Correct(change))

@@ -92,6 +92,7 @@ class FakeTripDao : TripDao {
         ignoredOutsideSchedule: Boolean,
         open: TripStatus,
         categorySetByHand: Boolean,
+        categoryName: String?,
     ): Int {
         holdCloseUntil?.await()
         return change(tripId, open) {
@@ -109,6 +110,7 @@ class FakeTripDao : TripDao {
                 ranPastSchedule = ranPastSchedule,
                 ignoredOutsideSchedule = ignoredOutsideSchedule,
                 categorySetByHand = categorySetByHand,
+                categoryName = categoryName,
             )
         }
     }
@@ -218,14 +220,16 @@ class FakeTripDao : TripDao {
     override suspend fun setCategoryByHand(
         tripId: Long,
         category: TripCategory,
+        name: String?,
         finished: TripStatus,
     ): Int {
         failNextCategoryWrite?.let { failure ->
             failNextCategoryWrite = null
             throw failure
         }
-        return changeIf(tripId, { it.status == finished && it.category != category }) {
-            it.copy(category = category, categorySetByHand = true)
+        val differs = { trip: Trip -> trip.category != category || trip.categoryName != name }
+        return changeIf(tripId, { it.status == finished && differs(it) }) {
+            it.copy(category = category, categoryName = name, categorySetByHand = true)
         }
     }
 
@@ -248,6 +252,7 @@ class FakeTripDao : TripDao {
         addressLastAttemptAtMs: Long?,
         category: TripCategory?,
         categorySetByHand: Boolean,
+        categoryName: String?,
         ranPastSchedule: Boolean,
         editedByHand: Boolean,
         recordedStartedAtMs: Long?,
@@ -272,6 +277,7 @@ class FakeTripDao : TripDao {
                 addressLastAttemptAtMs = addressLastAttemptAtMs,
                 category = category,
                 categorySetByHand = categorySetByHand,
+                categoryName = categoryName,
                 ranPastSchedule = ranPastSchedule,
                 editedByHand = editedByHand,
                 recordedStartedAtMs = recordedStartedAtMs,

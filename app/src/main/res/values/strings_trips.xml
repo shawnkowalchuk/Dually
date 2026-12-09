@@ -26,6 +26,9 @@
         A screen reader is read trips_personal_total in its place.
     -->
     <string name="trips_personal_value">%1$s · %2$d</string>
+    <string name="trips_own_totals_label">Your categories</string>
+    <string name="trips_note_own_category">%1$s · %2$s</string>
+    <string name="trips_own_total_name">%1$s · %2$s</string>
     <!-- A month whose only trips are deleted or discarded ones that are not shown. -->
     <string name="trips_empty_counted">No counted trips in %1$s.</string>
 

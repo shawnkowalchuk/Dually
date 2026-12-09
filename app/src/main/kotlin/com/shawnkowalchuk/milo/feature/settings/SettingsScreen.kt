@@ -46,6 +46,7 @@ internal class SettingsActions(
     val schedule: ScheduleActions,
     val report: ReportDetailActions,
     val reminder: ReminderActions,
+    val categories: CategoryActions = CategoryActions(onAdd = { _, _ -> false }, onRemove = {}),
 )
 
 /** What the tile of the report for the accountant can ask for: each field reports its text. */
@@ -162,6 +163,7 @@ fun SettingsScreen(
                     onEnabled = viewModel::onReminderEnabled,
                     onDayStep = viewModel::onReminderDayStep,
                 ),
+            categories = CategoryActions(viewModel::onAddCategory, viewModel::onRemoveCategory),
         )
     SettingsContent(
         state = state,
@@ -289,7 +291,10 @@ internal fun SettingsContent(
                                 ReminderTile(state, actions.reminder)
                             }
 
-                            SettingsPage.TRIPS -> TripRulesTile(state, actions)
+                            SettingsPage.TRIPS -> {
+                                TripRulesTile(state, actions)
+                                CategoriesTile(state.ownCategories, actions.categories)
+                            }
 
                             SettingsPage.SOUNDS -> SoundsTile(state, actions)
 

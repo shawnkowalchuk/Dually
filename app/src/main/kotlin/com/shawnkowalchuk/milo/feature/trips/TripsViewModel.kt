@@ -3,6 +3,8 @@ package com.shawnkowalchuk.milo.feature.trips
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.localDateOf
@@ -115,6 +117,7 @@ class TripsViewModel(
     sentReports: Flow<List<SentReport>>,
     unit: StateFlow<DistanceUnit>,
     rate: Flow<AllowanceRate?> = flowOf(null),
+    own: Flow<List<OwnCategory>> = flowOf(emptyList()),
     private val lookUpAddresses: (reason: String) -> Unit,
     private val clock: () -> Long,
     private val zone: () -> ZoneId,
@@ -143,6 +146,7 @@ class TripsViewModel(
         val unit: DistanceUnit,
         val rate: AllowanceRate? = null,
         val before: List<Trip> = emptyList(),
+        val own: List<OwnCategory> = emptyList(),
     )
 
     private val choice = MutableStateFlow(openingChoice())
@@ -164,8 +168,9 @@ class TripsViewModel(
                     // The trips before the month in its rate year count towards a second rate's
                     // distance (BusinessMoney.kt).
                     trips.observeTripsStartedBetween(pricingFromMs(span.fromMs, zone), span.fromMs),
-                ) { read, shownIn, rate, before ->
-                    MonthTrips(month, zone, read, shownIn, rate, before)
+                    own,
+                ) { read, shownIn, rate, before, ownNow ->
+                    MonthTrips(month, zone, read, shownIn, rate, before, ownNow)
                 }
             }
 
@@ -192,6 +197,7 @@ class TripsViewModel(
                         unit = read.unit,
                         // Locked once sent, on every phone (ADR-017, 2026-11-14).
                         locked = submission != null,
+                        own = read.own,
                     )
                 } else {
                     null
@@ -273,9 +279,9 @@ class TripsViewModel(
      * Marks a finished trip as Business or as Personal by Shawn's own choice. The row, the
      * day's heading and the month's totals follow storage.
      */
-    fun onMark(tripId: Long, category: TripCategory) {
+    fun onMark(tripId: Long, marked: CategoryChoice) {
         viewModelScope.launch {
-            val made = corrections.mark(tripId, category)
+            val made = corrections.mark(tripId, marked.kind, marked.name)
             choice.update { it.copy(changeFailed = !made) }
         }
     }

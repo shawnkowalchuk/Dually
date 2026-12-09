@@ -272,6 +272,7 @@ private fun ReportDay.printed(
                     detail =
                         listOfNotNull(
                             words.personalTrip.takeIf { trip.personal },
+                            trip.ownCategory,
                             trip.label,
                             trip.vehicle.takeIf { severalVehicles },
                             trip.odometer?.let { tripOdometerText(it, words, format.locale) },

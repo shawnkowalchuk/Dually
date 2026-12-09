@@ -1,5 +1,7 @@
 package com.shawnkowalchuk.milo.feature.trips
 
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.time.LocalDate
 import com.shawnkowalchuk.milo.core.time.YearMonth
@@ -14,15 +16,18 @@ import com.shawnkowalchuk.milo.core.util.monthOf
 import com.shawnkowalchuk.milo.data.cloud.cloudIsEarlierBackup
 import com.shawnkowalchuk.milo.data.trip.ByHandMark
 import com.shawnkowalchuk.milo.data.trip.CategoryTotals
+import com.shawnkowalchuk.milo.data.trip.OwnCategoryTotal
 import com.shawnkowalchuk.milo.data.trip.Tally
 import com.shawnkowalchuk.milo.data.trip.Trip
 import com.shawnkowalchuk.milo.data.trip.TripCorrection
 import com.shawnkowalchuk.milo.data.trip.byHandMark
 import com.shawnkowalchuk.milo.data.trip.canBeEdited
-import com.shawnkowalchuk.milo.data.trip.categoriesOffered
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
+import com.shawnkowalchuk.milo.data.trip.choice
+import com.shawnkowalchuk.milo.data.trip.choicesOffered
 import com.shawnkowalchuk.milo.data.trip.correctionOffered
 import com.shawnkowalchuk.milo.data.trip.isCounted
+import com.shawnkowalchuk.milo.data.trip.ownCategoryTotals
 import com.shawnkowalchuk.milo.data.trip.ranPastScheduleShown
 import com.shawnkowalchuk.milo.platform.address.OpenTripStart
 import com.shawnkowalchuk.milo.platform.address.TripPlace
@@ -110,13 +115,15 @@ data class TripLine(
     val category: TripCategory? = null,
     val ranPastSchedule: Boolean = false,
     val ignored: Boolean = false,
-    val markableAs: List<TripCategory> = emptyList(),
+    val markableAs: List<CategoryChoice> = emptyList(),
     val mark: ByHandMark? = null,
     val editable: Boolean = false,
     val label: String? = null,
     val fromOtherPhone: Boolean = false,
     val readOnly: Boolean = false,
     val canPutBack: Boolean = false,
+    /** One's own category the trip is in, by name (2026-12-09), or null for plain. */
+    val categoryName: String? = null,
 )
 
 /**
@@ -157,6 +164,8 @@ data class MonthSummary(
     val days: List<TripDay>,
     val hiddenLeftOut: Int,
     val unit: DistanceUnit,
+    /** What the month's trips in one's own categories add up to, each (2026-12-09). */
+    val ownTotals: List<OwnCategoryTotal> = emptyList(),
 ) {
     /** How many finished trips the month has, whatever they are saved as. */
     val tripCount: Int get() = totals.count
@@ -224,18 +233,19 @@ fun monthSummary(
     liveStart: OpenTripStart?,
     unit: DistanceUnit,
     locked: Boolean = false,
+    own: List<OwnCategory> = emptyList(),
 ): MonthSummary {
     val finished = trips.filter { it.isCounted }
     val leftOut =
         trips.mapNotNull { trip ->
             when (trip.status) {
-                TripStatus.DISCARDED -> trip.toLine(TripKind.DISCARDED, locked)
-                TripStatus.DELETED -> trip.toLine(TripKind.DELETED, locked)
+                TripStatus.DISCARDED -> trip.toLine(TripKind.DISCARDED, locked, own)
+                TripStatus.DELETED -> trip.toLine(TripKind.DELETED, locked, own)
                 else -> null
             }
         }
     val listed =
-        finished.map { it.toLine(TripKind.COUNTED, locked) } +
+        finished.map { it.toLine(TripKind.COUNTED, locked, own) } +
             if (showLeftOut) leftOut else emptyList()
     val newestFirst = compareByDescending<TripLine> { it.startedAtMs }.thenByDescending { it.id }
     val finishedByDay = finished.groupBy { localDateOf(it.startedAtMs, zone) }
@@ -267,33 +277,36 @@ fun monthSummary(
                 }.sortedWith { a, b -> compareDates(b.date, a.date) },
         hiddenLeftOut = if (showLeftOut) 0 else leftOut.size,
         unit = unit,
+        ownTotals = ownCategoryTotals(finished, unit, own),
     )
 }
 
-private fun Trip.toLine(kind: TripKind, locked: Boolean): TripLine {
+private fun Trip.toLine(kind: TripKind, locked: Boolean, own: List<OwnCategory>): TripLine {
     val changeable = !locked && !cloudIsEarlierBackup(homePhone)
-    return line(kind, changeable)
+    return line(kind, changeable, own)
 }
 
-private fun Trip.line(kind: TripKind, changeable: Boolean): TripLine = TripLine(
-    id = id,
-    startedAtMs = startedAtMs,
-    endedAtMs = endedAtMs,
-    distanceMetres = distanceMetres,
-    kind = kind,
-    from = placeShown(kind, startPlace()),
-    to = placeShown(kind, endPlace()),
-    category = category,
-    ranPastSchedule = ranPastScheduleShown,
-    ignored = kind == TripKind.DISCARDED && ignoredOutsideSchedule,
-    markableAs = if (changeable) categoriesOffered(status, category) else emptyList(),
-    mark = byHandMark,
-    editable = canBeEdited && changeable,
-    label = label,
-    fromOtherPhone = homePhone != null,
-    readOnly = !changeable,
-    canPutBack = changeable && changeHistory != null,
-)
+private fun Trip.line(kind: TripKind, changeable: Boolean, own: List<OwnCategory>): TripLine =
+    TripLine(
+        id = id,
+        startedAtMs = startedAtMs,
+        endedAtMs = endedAtMs,
+        distanceMetres = distanceMetres,
+        kind = kind,
+        from = placeShown(kind, startPlace()),
+        to = placeShown(kind, endPlace()),
+        category = category,
+        ranPastSchedule = ranPastScheduleShown,
+        ignored = kind == TripKind.DISCARDED && ignoredOutsideSchedule,
+        markableAs = if (changeable) choicesOffered(status, choice, own) else emptyList(),
+        mark = byHandMark,
+        editable = canBeEdited && changeable,
+        label = label,
+        fromOtherPhone = homePhone != null,
+        readOnly = !changeable,
+        canPutBack = changeable && changeHistory != null,
+        categoryName = categoryName,
+    )
 
 /**
  * What a row may say about one end of a trip. A finished trip says everything, "still looking"

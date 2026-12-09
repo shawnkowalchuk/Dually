@@ -23,6 +23,7 @@ import com.shawnkowalchuk.milo.core.designsystem.component.CameToFrontEffect
 import com.shawnkowalchuk.milo.core.designsystem.component.PinnedHeader
 import com.shawnkowalchuk.milo.core.designsystem.component.rememberTwentyFourHourClock
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.data.trip.TripCorrection
 import java.time.LocalDate
@@ -44,7 +45,7 @@ internal class TripsActions(
     val onShowLeftOut: (Boolean) -> Unit,
     val onToggleDay: (LocalDate) -> Unit,
     val onCorrect: (Long, TripCorrection) -> Unit,
-    val onMark: (Long, TripCategory) -> Unit,
+    val onMark: (Long, CategoryChoice) -> Unit,
     val onEdit: (Long) -> Unit,
     val onAdd: () -> Unit,
     val onReport: (YearMonth) -> Unit,

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One's own trip categories (2026-12-09): the Settings tile on the Trips page. -->
+<resources>
+    <string name="settings_categories_label">Trip categories</string>
+    <string name="settings_categories_none">Business and Personal only</string>
+    <plurals name="settings_categories_summary">
+        <item quantity="one">Business, Personal and %d of your own</item>
+        <item quantity="other">Business, Personal and %d of your own</item>
+    </plurals>
+    <string name="settings_categories_note">Add your own categories, such as Medical or Client visits. A trip\'s Business or Personal button then steps through Business, Personal and yours, in this order. Each has its own total on Trips. A Business category\'s trips go on the report and in the money, with its name; a Personal one\'s never do. To change whether a category is Business or Personal, remove it and add it again.</string>
+    <string name="settings_category_business">Business</string>
+    <string name="settings_category_personal">Personal</string>
+    <string name="settings_category_row">%1$s · %2$s</string>
+    <string name="settings_category_remove">Remove</string>
+    <string name="settings_category_remove_spoken">Remove the category %1$s</string>
+    <string name="settings_category_name">New category</string>
+    <string name="settings_category_example">Medical</string>
+    <string name="settings_category_kind">Its trips are</string>
+    <string name="settings_category_add">Add category</string>
+    <string name="settings_category_refused">Type a new name of up to %1$d letters, not Business, Personal or one already on the list.</string>
+    <string name="settings_category_full">That is the most there can be: %1$d. Remove one to add another.</string>
+    <string name="settings_category_removed_note">Removing a category leaves its trips Business or Personal, as they were, without its name.</string>
+</resources>

@@ -32,7 +32,11 @@ class MiloCarSession(
     private val settings: Flow<MiloSettings>,
     private val shownUnit: StateFlow<DistanceUnit>,
     private val clock: () -> Long,
-    private val chooseCategory: suspend (tripId: Long, category: TripCategory) -> Unit,
+    private val chooseCategory: suspend (
+        tripId: Long,
+        category: TripCategory,
+        name: String?,
+    ) -> Unit,
 ) : Session() {
     init {
         lifecycle.addObserver(

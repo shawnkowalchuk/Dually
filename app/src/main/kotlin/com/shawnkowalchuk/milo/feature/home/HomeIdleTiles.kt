@@ -64,7 +64,14 @@ internal fun IdleTiles(shown: HomeShown, actions: HomeActions, format: HomeForma
     for (alert in ui.serviceAlerts) ServiceAlertTile(alert, format, actions.onServiceDone)
     // Every finished trip of today, the newest first (since 2026-10-09; the last one alone
     // before), as the layout of a trip in progress has always listed them.
-    TodayListTile(ui.figures, format, actions.onOpenTrips, recording = false, actions.todayRows)
+    TodayListTile(
+        ui.figures,
+        format,
+        actions.onOpenTrips,
+        recording = false,
+        actions.todayRows,
+        ui.ownCategories,
+    )
 }
 
 /**

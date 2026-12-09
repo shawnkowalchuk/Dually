@@ -1,5 +1,7 @@
 package com.shawnkowalchuk.milo.data.transfer
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -132,6 +134,12 @@ data class ExportedTrip(
     val recordedDistanceMetres: Double?,
     val vehicleAddress: String? = null,
     val label: String? = null,
+    // One's own category (2026-12-09). Unlike every other key, it is written only when the trip
+    // has one: a phone still on 1.0.1 reads with this strict JSON, and refuses a key it does not
+    // know, so a trip without one stays readable on it (the online backup's logbook is shared).
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val categoryName: String? = null,
 )
 
 /**

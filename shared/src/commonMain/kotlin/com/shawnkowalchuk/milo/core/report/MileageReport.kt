@@ -61,6 +61,8 @@ data class ReportTrip(
     val label: String? = null,
     val vehicle: String? = null,
     val personal: Boolean = false,
+    /** One's own category the trip is in, by name (2026-12-09), printed before its label. */
+    val ownCategory: String? = null,
     val odometer: OdometerSpan? = null,
 ) {
     /** The distance as it is printed in [unit], and as it is added up. */
