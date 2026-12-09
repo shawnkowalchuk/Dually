@@ -17,7 +17,7 @@
     <string name="settings_category_example">Medical</string>
     <string name="settings_category_kind">Its trips are</string>
     <string name="settings_category_add">Add category</string>
-    <string name="settings_category_refused">Type a new name of up to %1$d letters, not Business, Personal or one already on the list.</string>
+    <string name="settings_category_refused">Type a new name, not Business, Personal or one already on the list. The most letters a name can have: %1$d.</string>
     <string name="settings_category_full">That is the most there can be: %1$d. Remove one to add another.</string>
     <string name="settings_category_removed_note">Removing a category leaves its trips Business or Personal, as they were, without its name.</string>
 </resources>

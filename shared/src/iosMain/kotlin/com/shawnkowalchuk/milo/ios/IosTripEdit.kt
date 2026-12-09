@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.ios
 
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
+import com.shawnkowalchuk.milo.core.schedule.choicesOf
 import com.shawnkowalchuk.milo.core.text.Locale
 import com.shawnkowalchuk.milo.core.text.formatText
 import com.shawnkowalchuk.milo.core.time.ZoneId
@@ -16,6 +17,7 @@ import com.shawnkowalchuk.milo.core.util.formatTimeSpan
 import com.shawnkowalchuk.milo.core.util.localDateOf
 import com.shawnkowalchuk.milo.core.util.usesTwelveHourClock
 import com.shawnkowalchuk.milo.data.trip.Trip
+import com.shawnkowalchuk.milo.data.trip.choice
 import com.shawnkowalchuk.milo.data.trip.recordedValues
 import com.shawnkowalchuk.milo.feature.tripedit.EditSession
 import com.shawnkowalchuk.milo.feature.tripedit.FormCheck
@@ -24,6 +26,7 @@ import com.shawnkowalchuk.milo.feature.tripedit.FormProblem
 import com.shawnkowalchuk.milo.feature.tripedit.SaveResult
 import com.shawnkowalchuk.milo.feature.tripedit.TripEditing
 import com.shawnkowalchuk.milo.feature.tripedit.TripForm
+import com.shawnkowalchuk.milo.feature.tripedit.choiceShown
 import com.shawnkowalchuk.milo.feature.tripedit.englishFormText
 import com.shawnkowalchuk.milo.feature.tripedit.englishKindWords
 import com.shawnkowalchuk.milo.feature.tripedit.englishProblemWords
@@ -63,6 +66,7 @@ class IosTripEdit internal constructor(
                 zone = zone(),
                 openedAtMs = clock(),
                 unit = fromSettings?.unit ?: unit(),
+                own = fromSettings?.own.orEmpty(),
             )
         return TripEditor(editing, session, locale())
     }
@@ -89,8 +93,25 @@ class TripEditor internal constructor(
 
     /** Business or Personal as a save of [fields] would store it, and who chose it. */
     fun kind(fields: EditFields): KindText {
-        val (category, source) = kindShown(formOf(fields), session)
-        return KindText(category?.name, englishKindWords(source))
+        val form = formOf(fields)
+        val (category, source) = kindShown(form, session)
+        val shown = choiceShown(form, session)
+        // Business, Personal and one's own categories (2026-12-09); a category the trip has
+        // that is no longer listed is offered too, so what is stored is always a button.
+        val listed = choicesOf(session.own)
+        val kept = stored?.choice?.takeIf { it.name != null && it !in listed }
+        val choices =
+            (listed + listOfNotNull(kept)).map { choice ->
+                ChoiceText(
+                    words =
+                        choice.name?.let { it + " · " + kindWord(choice.kind) }
+                            ?: kindWord(choice.kind),
+                    category = choice.kind.name,
+                    name = choice.name,
+                    on = choice == shown,
+                )
+            }
+        return KindText(category?.name, englishKindWords(source), choices)
     }
 
     /**
@@ -169,6 +190,7 @@ class TripEditor internal constructor(
             kilometres = fields.distance.takeIf { it != text.distance },
             chosenCategory = fields.chosenCategory?.let(TripCategory::valueOf),
             unit = unit,
+            chosenName = fields.chosenName.takeIf { fields.chosenCategory != null },
         )
     }
 
@@ -282,6 +304,8 @@ data class EditFields(
     val to: String,
     val distance: String,
     val chosenCategory: String?,
+    /** One's own category pressed with [chosenCategory] (2026-12-09), or null. */
+    val chosenName: String?,
 )
 
 /**
@@ -312,7 +336,10 @@ data class EditFormText(
 )
 
 /** Business or Personal ("BUSINESS", "PERSONAL", or null while none), and who chose it. */
-data class KindText(val category: String?, val note: String)
+data class KindText(val category: String?, val note: String, val choices: List<ChoiceText>)
+
+/** One button of "Saved as": "Business", "Medical · Personal", and whether it is the one on. */
+data class ChoiceText(val words: String, val category: String, val name: String?, val on: Boolean)
 
 /** What is wrong with the times, said in the tile "When", and with the distance. */
 data class ProblemsText(val times: List<String>, val distance: String?)

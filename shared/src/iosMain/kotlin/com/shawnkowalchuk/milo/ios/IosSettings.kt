@@ -10,8 +10,13 @@ import com.shawnkowalchuk.milo.core.allowance.formatRate
 import com.shawnkowalchuk.milo.core.allowance.isValidYearStart
 import com.shawnkowalchuk.milo.core.allowance.parseCentsPerKm
 import com.shawnkowalchuk.milo.core.allowance.parseRateAfter
+import com.shawnkowalchuk.milo.core.schedule.MAX_OWN_CATEGORIES
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
+import com.shawnkowalchuk.milo.core.schedule.PLAIN_CATEGORY_NAMES
+import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.schedule.areValidHours
+import com.shawnkowalchuk.milo.core.schedule.newCategoryName
 import com.shawnkowalchuk.milo.core.text.Locale
 import com.shawnkowalchuk.milo.core.text.formatText
 import com.shawnkowalchuk.milo.core.time.DayOfWeek
@@ -41,6 +46,7 @@ import com.shawnkowalchuk.milo.data.settings.setHomeWidgetEnabled
 import com.shawnkowalchuk.milo.data.settings.setLook
 import com.shawnkowalchuk.milo.data.settings.setNothingRecordedEnabled
 import com.shawnkowalchuk.milo.data.settings.setNothingRecordedTime
+import com.shawnkowalchuk.milo.data.settings.setOwnCategories
 import com.shawnkowalchuk.milo.data.settings.setParkedLimitSeconds
 
 /**
@@ -130,6 +136,24 @@ class IosSettings internal constructor(
         val cents = parseCentsPerKm(typed) ?: return false
         change { settings.changeAllowanceRate { it.copy(second = it.second?.copy(cents = cents)) } }
         return true
+    }
+
+    /**
+     * Adds one's own category (2026-12-09), Business or Personal for good: false, storing
+     * nothing, for a name that is empty, too long, taken, or past the eighth.
+     */
+    suspend fun addCategory(typed: String, business: Boolean): Boolean {
+        val now = settings.current().ownCategories
+        val name = newCategoryName(typed, now, PLAIN_CATEGORY_NAMES) ?: return false
+        if (now.size >= MAX_OWN_CATEGORIES) return false
+        val kind = if (business) TripCategory.BUSINESS else TripCategory.PERSONAL
+        settings.setOwnCategories(now + OwnCategory(name, kind))
+        return true
+    }
+
+    /** Removes one's own category; its trips stay Business or Personal, without its name. */
+    suspend fun removeCategory(name: String): SettingsText = change { now ->
+        settings.setOwnCategories(now.ownCategories.filterNot { it.name == name })
     }
 
     /** The distance a year at the first rate, as typed; false for what is not one. */
@@ -262,6 +286,20 @@ class IosSettings internal constructor(
                 (day.end.secondsIntoDay() - day.start.secondsIntoDay()) / SECONDS_PER_MINUTE
             }
         return SettingsText(
+            ownCategories =
+                now.ownCategories.map {
+                    OwnCategoryText(
+                        it.name,
+                        if (it.kind ==
+                            TripCategory.BUSINESS
+                        ) {
+                            "Business"
+                        } else {
+                            "Personal"
+                        },
+                    )
+                },
+            canAddCategory = now.ownCategories.size < MAX_OWN_CATEGORIES,
             reportName = now.reportName.orEmpty(),
             reportCompany = now.reportCompany.orEmpty(),
             reportVehicle = now.reportVehicle.orEmpty(),
@@ -470,4 +508,11 @@ data class SettingsText(
     /** The day the rate's year starts on: 1 to 12, and 1 to 31. */
     val rateYearStartMonth: Int,
     val rateYearStartDay: Int,
+    /** One's own categories (2026-12-09): "Medical", "Personal", in the order added. */
+    val ownCategories: List<OwnCategoryText> = emptyList(),
+    /** Whether another can be added: fewer than eight. */
+    val canAddCategory: Boolean = true,
 )
+
+/** One of one's own categories in Settings. */
+data class OwnCategoryText(val name: String, val kind: String)

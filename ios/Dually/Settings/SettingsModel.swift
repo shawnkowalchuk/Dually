@@ -50,6 +50,17 @@ final class SettingsModel: ObservableObject {
     }
 
     /// The second rate's switch (2026-12-09).
+    /// Adds one's own category: false, storing nothing, for a name that cannot be added.
+    func addCategory(_ typed: String, business: Bool) async -> Bool {
+        let stored = (try? await core.settings.addCategory(typed: typed, business: business))?.boolValue ?? false
+        await load()
+        return stored
+    }
+
+    func removeCategory(_ name: String) async {
+        await apply { try await self.core.settings.removeCategory(name: name) }
+    }
+
     func setSecondRate(_ on: Bool) async {
         await apply { try await self.core.settings.setSecondRate(on: on) }
         await TripSession.shared.updateWidget(force: true)

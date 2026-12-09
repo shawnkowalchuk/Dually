@@ -9,6 +9,9 @@ package com.shawnkowalchuk.milo.core.schedule
 /** The most categories of one's own: a tap cycles through them all, so the list stays short. */
 const val MAX_OWN_CATEGORIES = 8
 
+/** The names a category of one's own may not have: plain Business and Personal. */
+val PLAIN_CATEGORY_NAMES = listOf("Business", "Personal")
+
 /** The longest name a category may have, in characters. */
 const val MAX_CATEGORY_NAME_LENGTH = 30
 

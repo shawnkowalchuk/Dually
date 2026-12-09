@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shawnkowalchuk.milo.core.schedule.MAX_OWN_CATEGORIES
 import com.shawnkowalchuk.milo.core.schedule.OwnCategory
+import com.shawnkowalchuk.milo.core.schedule.PLAIN_CATEGORY_NAMES
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.schedule.newCategoryName
@@ -55,9 +56,6 @@ private const val DRIVING_ALERT_SWITCH = "the Settings switch"
 
 /** What the event log calls a look at the reminder that a change of its tile prompted. */
 private const val REMINDER_CARD = "the reminder was changed in Settings"
-
-/** The names a category of one's own may not have: plain Business and Personal. */
-private val PLAIN_CATEGORY_NAMES = listOf("Business", "Personal")
 
 /**
  * The Settings screen's link to the stored settings. It keeps no copy of them: what the screen

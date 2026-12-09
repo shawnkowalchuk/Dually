@@ -1,5 +1,7 @@
 package com.shawnkowalchuk.milo.ios
 
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.text.Locale
 import com.shawnkowalchuk.milo.core.time.ZoneId
@@ -62,6 +64,7 @@ class IosTrips internal constructor(
     private val openTripStart: () -> OpenTripStart?,
     private val unit: () -> DistanceUnit,
     private val sentReports: suspend () -> List<SentReport> = { emptyList() },
+    private val own: suspend () -> List<OwnCategory> = { emptyList() },
 ) {
     /**
      * The trips started in [month] (1 to 12) of [year]. Deleted and discarded trips are listed
@@ -92,6 +95,7 @@ class IosTrips internal constructor(
                 unit = unit,
                 // Locked once sent, on every phone (ADR-017, 2026-11-14).
                 locked = monthSubmission(shown, sentReports()) != null,
+                own = own(),
             )
         val twentyFourHour = !usesTwelveHourClock(localeNow)
         val today = localDateOf(clock(), zoneNow)
@@ -106,6 +110,16 @@ class IosTrips internal constructor(
             hiddenLeftOut = summary.hiddenLeftOut,
             unit = unitWord(unit),
             inProgress = summary.inProgress?.let(::lineText),
+            // One's own categories' totals (2026-12-09): "Medical · Personal", "12.3 km · 2".
+            ownTotals =
+                summary.ownTotals.map { total ->
+                    OwnTotalText(
+                        name = total.choice.name.orEmpty() + " · " + kindWord(total.choice.kind),
+                        figures =
+                            formatTenths(total.tally.tenths, localeNow) + " " + unitWord(unit) +
+                                " · " + total.tally.count,
+                    )
+                },
             days =
                 summary.days.map { day ->
                     DayText(
@@ -139,15 +153,22 @@ class IosTrips internal constructor(
         route = routeText(line),
         distance = line.distanceMetres?.let { formatDistance(it, unit, localeNow) },
         category =
-            when (line.category) {
-                TripCategory.BUSINESS -> "Business"
-                TripCategory.PERSONAL -> "Personal"
-                null -> null
+            line.category?.let { kind ->
+                // One's own category follows its kind (2026-12-09): "Personal · Medical".
+                kindWord(kind) + (line.categoryName?.let { " · $it" } ?: "")
             },
         note = noteText(line),
         label = line.label,
-        canMarkBusiness = TripCategory.BUSINESS in line.markableAs,
-        canMarkPersonal = TripCategory.PERSONAL in line.markableAs,
+        canMarkBusiness = line.markableAs.any { it == CategoryChoice(TripCategory.BUSINESS) },
+        canMarkPersonal = line.markableAs.any { it == CategoryChoice(TripCategory.PERSONAL) },
+        marks =
+            line.markableAs.map { choice ->
+                MarkText(
+                    words = "Mark " + (choice.name ?: kindWord(choice.kind)),
+                    business = choice.kind == TripCategory.BUSINESS,
+                    name = choice.name,
+                )
+            },
         correction = line.kind.correction?.name?.takeIf { !line.readOnly },
         correctionWords =
             when (line.kind) {
@@ -186,6 +207,7 @@ class IosTrips internal constructor(
                 liveStart = null,
                 unit = unit,
                 locked = monthSubmission(monthOf(nowMs, zoneNow), sentReports()) != null,
+                own = own(),
             )
         val twentyFourHour = !usesTwelveHourClock(localeNow)
         val time = wholeHoursAndMinutes(counted.driveTimeMs)
@@ -260,6 +282,13 @@ class IosTrips internal constructor(
     /** Marks a finished trip Business or Personal by hand. */
     suspend fun mark(tripId: Long, business: Boolean): Boolean =
         corrections.mark(tripId, if (business) TripCategory.BUSINESS else TripCategory.PERSONAL)
+
+    /** Marks a finished trip as one of its [TripText.marks], one's own category included. */
+    suspend fun markAs(tripId: Long, mark: MarkText): Boolean = corrections.mark(
+        tripId,
+        if (mark.business) TripCategory.BUSINESS else TripCategory.PERSONAL,
+        mark.name,
+    )
 
     /**
      * Deletes, restores or counts a trip: [correction] is the name a [TripText] carries
@@ -387,7 +416,22 @@ data class MonthText(
     val unit: String,
     val inProgress: TripText?,
     val days: List<DayText>,
+    /** The month's total in each of one's own categories (2026-12-09), or none. */
+    val ownTotals: List<OwnTotalText> = emptyList(),
 )
+
+/** One of one's own categories on the month's card: "Medical · Personal", "12.3 km · 2". */
+data class OwnTotalText(val name: String, val figures: String)
+
+/**
+ * A button that marks a trip (2026-12-09): "Mark Personal", "Mark Medical". The next in the
+ * cycle for a sorted trip; Business and Personal for one not sorted yet.
+ */
+data class MarkText(val words: String, val business: Boolean, val name: String?)
+
+/** "Business" or "Personal". */
+internal fun kindWord(kind: TripCategory): String =
+    if (kind == TripCategory.BUSINESS) "Business" else "Personal"
 
 /**
  * The graph of a year (see [IosTrips.yearGraph]): [currentIndex] is the running month's place,
@@ -437,6 +481,8 @@ data class TripText(
     val label: String?,
     val canMarkBusiness: Boolean,
     val canMarkPersonal: Boolean,
+    /** What the trip can be marked as, one button each (2026-12-09). */
+    val marks: List<MarkText> = emptyList(),
     /** The correction offered ("DELETE", "RESTORE", "COUNT"), for [IosTrips.correct]. */
     val correction: String?,
     /** Its words on the button: "Delete", "Restore", "Count it". */

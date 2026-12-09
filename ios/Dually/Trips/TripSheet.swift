@@ -38,19 +38,15 @@ struct TripSheet: View {
                             Text(note).font(Typography.body(14)).foregroundStyle(Palette.amber)
                         }
                     }
-                    if trip.canMarkBusiness || trip.canMarkPersonal {
+                    if !trip.marks.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Saved as \(trip.category ?? "not sorted yet")")
                                 .font(Typography.body(15))
                                 .foregroundStyle(Palette.textSecondary)
-                            if trip.canMarkBusiness {
-                                WideButton(title: "Mark Business", filled: true) {
-                                    Task { await model.mark(trip, business: true); onClose() }
-                                }
-                            }
-                            if trip.canMarkPersonal {
-                                WideButton(title: "Mark Personal", filled: true) {
-                                    Task { await model.mark(trip, business: false); onClose() }
+                            // The next in the cycle, one's own categories included (2026-12-09).
+                            ForEach(trip.marks, id: \.words) { mark in
+                                WideButton(title: mark.words, filled: true) {
+                                    Task { await model.mark(trip, as: mark); onClose() }
                                 }
                             }
                         }
