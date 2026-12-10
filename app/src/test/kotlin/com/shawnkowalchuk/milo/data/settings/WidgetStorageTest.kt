@@ -3,6 +3,7 @@ package com.shawnkowalchuk.milo.data.settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,33 +65,33 @@ class WidgetStorageTest {
 
     @Test
     fun `out of the box the rate is 70 cents`() = withStore { store ->
-        assertEquals(70, store.current().homeWidgetCentsPerKm)
+        assertEquals(70, store.current().allowanceRate.cents)
     }
 
     @Test
     fun `a rate is stored, and survives the file being opened again`() {
-        withStore { store -> store.setHomeWidgetCentsPerKm(73) }
+        withStore { store -> store.setAllowanceRate(AllowanceRate(73)) }
 
-        withStore { store -> assertEquals(73, store.current().homeWidgetCentsPerKm) }
+        withStore { store -> assertEquals(73, store.current().allowanceRate.cents) }
     }
 
     @Test
     fun `a stored rate MilO could not have written is read as 70 cents`() {
         writeRawRate(0)
-        withStore { store -> assertEquals(70, store.current().homeWidgetCentsPerKm) }
+        withStore { store -> assertEquals(70, store.current().allowanceRate.cents) }
 
         writeRawRate(501)
-        withStore { store -> assertEquals(70, store.current().homeWidgetCentsPerKm) }
+        withStore { store -> assertEquals(70, store.current().allowanceRate.cents) }
     }
 
     @Test
     fun `a rate outside a cent to five dollars is never stored`() = withStore { store ->
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { store.setHomeWidgetCentsPerKm(0) }
+            runBlocking { store.setAllowanceRate(AllowanceRate(0)) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { store.setHomeWidgetCentsPerKm(501) }
+            runBlocking { store.setAllowanceRate(AllowanceRate(501)) }
         }
-        assertEquals(70, store.current().homeWidgetCentsPerKm)
+        assertEquals(70, store.current().allowanceRate.cents)
     }
 }

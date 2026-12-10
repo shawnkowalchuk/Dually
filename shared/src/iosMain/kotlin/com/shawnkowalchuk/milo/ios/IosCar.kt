@@ -1,11 +1,12 @@
 package com.shawnkowalchuk.milo.ios
 
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
 import com.shawnkowalchuk.milo.core.io.IOException
 import com.shawnkowalchuk.milo.core.odometer.formatOdometer
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.categoryWhileRecorded
+import com.shawnkowalchuk.milo.core.schedule.nextChoice
 import com.shawnkowalchuk.milo.core.text.Locale
 import com.shawnkowalchuk.milo.core.time.ZoneId
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -24,7 +25,9 @@ import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.settings.SettingsStore
 import com.shawnkowalchuk.milo.data.settings.setRunningTripCategory
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.businessCents
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.data.trip.todayTrips
 import com.shawnkowalchuk.milo.data.trip.vehicleOdometers
 import com.shawnkowalchuk.milo.feature.car.englishCarFormat
@@ -54,12 +57,10 @@ class IosCar internal constructor(
         val trip = recorder.now()
         val stored = readSettings()
         val unit = stored?.distanceUnit ?: DistanceUnit.KILOMETRES
-        val category = trip?.let { open ->
-            stored?.let {
-                val chosen = it.runningTripCategory?.takeIf { c -> c.tripId == open.tripId }
-                categoryWhileRecorded(open.startedAtMs, chosen?.category, it.schedule, zone)
-            }
+        val shownChoice = trip?.let { open ->
+            stored?.let { shownChoice(open.tripId, open.startedAtMs, it) }
         }
+        val category = shownChoice?.kind
         val status = englishCarText(
             when {
                 trip != null && trip.waitingForTruck -> "car_status_waiting_for_truck"
@@ -71,8 +72,8 @@ class IosCar internal constructor(
         val tripLine = if (trip == null) {
             status
         } else {
-            val statusAndCategory = category?.let {
-                joined(status, englishCarText(categoryWord(it)), locale)
+            val statusAndCategory = shownChoice?.let {
+                joined(status, it.name ?: englishCarText(categoryWord(it.kind)), locale)
             } ?: status
             val shown = distance(formatDistance(trip.metres, unit, locale), unit, locale)
             val since = wholeHoursAndMinutes(nowMs - trip.startedAtMs)
@@ -97,9 +98,17 @@ class IosCar internal constructor(
             businessLine = businessLine(stored, nowMs, zone, locale, unit),
             recording = trip != null,
             button = englishCarText(if (trip == null) "home_start_trip" else "home_end_trip"),
-            switchButton = category?.let {
-                englishCarText(
-                    if (it == TripCategory.BUSINESS) "car_make_personal" else "car_make_business",
+            // The next in the cycle, one's own categories included (2026-12-09).
+            switchButton = shownChoice?.let {
+                val next = nextChoice(it, stored?.ownCategories.orEmpty())
+                next.name?.let { name -> "Make $name" } ?: englishCarText(
+                    if (next.kind ==
+                        TripCategory.PERSONAL
+                    ) {
+                        "car_make_personal"
+                    } else {
+                        "car_make_business"
+                    },
                 )
             },
         )
@@ -113,19 +122,11 @@ class IosCar internal constructor(
     suspend fun switchCategory(): Boolean {
         val trip = recorder.now() ?: return false
         val stored = readSettings() ?: return false
-        val chosen = stored.runningTripCategory?.takeIf { it.tripId == trip.tripId }?.category
-        val shown = categoryWhileRecorded(trip.startedAtMs, chosen, stored.schedule, zone())
-            ?: return false
-        val to = if (shown ==
-            TripCategory.BUSINESS
-        ) {
-            TripCategory.PERSONAL
-        } else {
-            TripCategory.BUSINESS
-        }
+        val shown = shownChoice(trip.tripId, trip.startedAtMs, stored) ?: return false
+        val to = nextChoice(shown, stored.ownCategories)
         return try {
-            settings.setRunningTripCategory(trip.tripId, to)
-            val name = englishCarText(categoryWord(to))
+            settings.setRunningTripCategory(trip.tripId, to.kind, to.name)
+            val name = to.name ?: englishCarText(categoryWord(to.kind))
             val what = "Trip ${trip.tripId}: $name chosen on the CarPlay screen, for the trip " +
                 "being recorded"
             eventLog.add(clock(), EventCategory.TRIP, what)
@@ -154,13 +155,15 @@ class IosCar internal constructor(
         val month = monthOf(nowMs, zone)
         val span = monthSpan(month, zone)
         val day = daySpan(localDateOf(nowMs, zone), zone)
-        val monthTrips = try {
-            trips.observeTripsStartedBetween(span.fromMs, span.untilMs).first()
+        // From before the rate's year began, for a second rate (BusinessMoney.kt).
+        val read = try {
+            trips.observeTripsStartedBetween(pricingFromMs(span.fromMs, zone), span.untilMs).first()
         } catch (failed: IOException) {
             val what = "The CarPlay screen could not read the month's trips"
             eventLog.add(clock(), EventCategory.ERROR, what, failed.stackTraceToString())
             return unknown
         }
+        val monthTrips = read.filter { it.startedAtMs >= span.fromMs }
         val startedToday = monthTrips.filter {
             it.startedAtMs >= day.fromMs &&
                 it.startedAtMs < day.untilMs
@@ -185,11 +188,8 @@ class IosCar internal constructor(
             )
             return joined(joined(today, monthWords, locale), odo, locale)
         }
-        val dollars = formatWholeDollars(
-            allowanceCents(
-                categoryTotals(monthTrips, DistanceUnit.KILOMETRES).business.tenths,
-                stored.homeWidgetCentsPerKm,
-            ),
+        val dollars = formatWholeMoney(
+            businessCents(read, stored.allowanceRate, span.fromMs, span.untilMs, zone),
             locale,
         )
         val monthWords = englishCarFormat(
@@ -200,6 +200,22 @@ class IosCar internal constructor(
             dollars,
         )
         return joined(today, monthWords, locale)
+    }
+
+    /**
+     * What the trip being recorded will be saved as: the kind as Home works it out, and one's
+     * own category when the one chosen still goes with that kind.
+     */
+    private fun shownChoice(
+        tripId: Long,
+        startedAtMs: Long,
+        stored: MiloSettings,
+    ): CategoryChoice? {
+        val chosen = stored.runningTripCategory?.takeIf { it.tripId == tripId }
+        val kind =
+            categoryWhileRecorded(startedAtMs, chosen?.category, stored.schedule, zone())
+                ?: return null
+        return CategoryChoice(kind, chosen?.name?.takeIf { chosen.category == kind })
     }
 
     private suspend fun readSettings(): MiloSettings? = try {

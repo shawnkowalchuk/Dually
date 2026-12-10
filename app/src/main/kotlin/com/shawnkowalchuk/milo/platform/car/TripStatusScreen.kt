@@ -21,6 +21,7 @@ import com.shawnkowalchuk.milo.R
 import com.shawnkowalchuk.milo.core.designsystem.text.categoryWordsRes
 import com.shawnkowalchuk.milo.core.designsystem.text.distanceRes
 import com.shawnkowalchuk.milo.core.odometer.formatOdometer
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -30,6 +31,7 @@ import com.shawnkowalchuk.milo.data.eventlog.EventCategory
 import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.settings.RunningTripCategory
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.data.trip.vehicleOdometers
 import com.shawnkowalchuk.milo.platform.system.SetupChecklist
 import com.shawnkowalchuk.milo.platform.system.needsAttention
@@ -74,6 +76,7 @@ private data class CarExtras(
     val running: RunningTripCategory? = null,
     val schedule: WorkSchedule? = null,
     val odometer: CarOdometer? = null,
+    val own: List<OwnCategory> = emptyList(),
 )
 
 /**
@@ -114,7 +117,11 @@ class TripStatusScreen(
     private val settings: Flow<MiloSettings>,
     private val shownUnit: StateFlow<DistanceUnit>,
     private val clock: () -> Long,
-    private val chooseCategory: suspend (tripId: Long, category: TripCategory) -> Unit,
+    private val chooseCategory: suspend (
+        tripId: Long,
+        category: TripCategory,
+        name: String?,
+    ) -> Unit,
 ) : Screen(carContext) {
     /** The Business row's figures, or null until storage has answered. Kept between visits. */
     private val business = MutableStateFlow<BusinessFigures?>(null)
@@ -210,23 +217,29 @@ class TripStatusScreen(
      */
     private fun switchButton(switch: CategorySwitch): Action {
         val label =
-            if (switch.to == TripCategory.PERSONAL) {
-                R.string.car_make_personal
-            } else {
-                R.string.car_make_business
+            when {
+                switch.name != null -> carContext.getString(R.string.car_make_own, switch.name)
+
+                switch.to == TripCategory.PERSONAL -> carContext.getString(
+                    R.string.car_make_personal,
+                )
+
+                else -> carContext.getString(R.string.car_make_business)
             }
         return Action
             .Builder()
-            .setTitle(carContext.getString(label))
+            .setTitle(label)
             .setOnClickListener { lifecycleScope.launch { storeCategory(switch) } }
             .build()
     }
 
     /** Stores the press, and says so in the Log as the work-hours notification's buttons do. */
     private suspend fun storeCategory(switch: CategorySwitch) {
-        val name = carContext.getString(categoryWordsRes(switch.to, ranPastSchedule = false))
+        val name =
+            switch.name
+                ?: carContext.getString(categoryWordsRes(switch.to, ranPastSchedule = false))
         try {
-            chooseCategory(switch.tripId, switch.to)
+            chooseCategory(switch.tripId, switch.to, switch.name)
             val what = "Trip ${switch.tripId}: $name chosen on the Android Auto screen, " +
                 "for the trip being recorded"
             controller.note(EventCategory.TRIP, what)
@@ -254,7 +267,11 @@ class TripStatusScreen(
         val trip = content.trip ?: return status
         val statusAndCategory =
             content.category?.let {
-                joined(status, carContext.getString(categoryWordsRes(it, ranPastSchedule = false)))
+                joined(
+                    status,
+                    content.categoryName
+                        ?: carContext.getString(categoryWordsRes(it, ranPastSchedule = false)),
+                )
             } ?: status
         val shown = distance(trip.kilometres, content.unit)
         val figures =
@@ -380,6 +397,11 @@ class TripStatusScreen(
         ) { trip, (figures, more), open, shownIn, _ ->
             val category =
                 carTripCategory(trip, more.running, more.schedule, ZoneId.systemDefault())
+            // One's own category chosen goes with the category it was chosen with.
+            val chosen = more.running?.takeIf {
+                it.tripId == trip.trip?.tripId &&
+                    it.category == category
+            }
             carScreenContent(
                 trip,
                 figures,
@@ -389,6 +411,8 @@ class TripStatusScreen(
                 shownIn,
                 category,
                 more.odometer,
+                chosen?.name,
+                more.own,
             )
         }.distinctUntilChanged()
     }
@@ -402,11 +426,15 @@ class TripStatusScreen(
             val span = monthSpan(YearMonth.from(date), zone)
             try {
                 combine(
-                    trips.observeTripsStartedBetween(span.fromMs, span.untilMs),
+                    // From before the rate's year began, for a second rate (BusinessMoney.kt).
+                    trips.observeTripsStartedBetween(
+                        pricingFromMs(span.fromMs, zone),
+                        span.untilMs,
+                    ),
                     storedSettings(),
                     shownUnit,
                 ) { monthTrips, stored, unit ->
-                    val input = BusinessInput(date, zone, monthTrips, stored?.homeWidgetCentsPerKm)
+                    val input = BusinessInput(date, zone, monthTrips, stored?.allowanceRate)
                     businessFigures(input, locale(), unit)
                 }.collect { business.value = it }
             } catch (cancelled: CancellationException) {
@@ -441,6 +469,7 @@ class TripStatusScreen(
                 CarExtras(
                     running = stored.runningTripCategory,
                     schedule = stored.schedule,
+                    own = stored.ownCategories,
                     odometer =
                         figure?.let { CarOdometer(formatOdometer(it.value, locale()), it.unit) },
                 )

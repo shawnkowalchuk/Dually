@@ -1,9 +1,13 @@
 package com.shawnkowalchuk.milo.feature.tripedit
 
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
+import com.shawnkowalchuk.milo.core.schedule.choicesOf
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.data.trip.RecordedValues
+import com.shawnkowalchuk.milo.data.trip.choice
 import com.shawnkowalchuk.milo.data.trip.recordedValues
+import com.shawnkowalchuk.milo.feature.tripedit.choiceShown
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -70,6 +74,9 @@ sealed interface TripEditUiState {
         val unit: DistanceUnit,
         val category: TripCategory?,
         val kindSource: KindSource,
+        /** What a save would store, one's own category included, and what can be chosen. */
+        val choice: CategoryChoice? = null,
+        val choices: List<CategoryChoice> = choicesOf(emptyList()),
         val problems: List<FormProblem>,
         val saveFailed: Boolean,
         val refusals: Int,
@@ -136,6 +143,14 @@ internal fun tripEditUiState(
         unit = form.unit,
         category = category,
         kindSource = source,
+        choice = choiceShown(form, session),
+        // A category the trip has that is not on the list (removed, or made on another phone)
+        // is offered too, so that what is stored is always one of the buttons.
+        choices =
+            choicesOf(session.own).let { listed ->
+                val kept = session.stored?.choice?.takeIf { it.name != null && it !in listed }
+                listed + listOfNotNull(kept)
+            },
         problems = check?.let { formProblems(form, stored, it, session.zone) }.orEmpty(),
         saveFailed = saveFailed,
         refusals = refusals,

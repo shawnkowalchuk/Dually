@@ -179,14 +179,40 @@ class TripClassificationTest {
     }
 
     @Test
-    fun `late hours end on their own day, so a trip past midnight ran past them`() {
+    fun `hours to 23 59 run to midnight, so the day's last minute is Business too`() {
         val late = scheduleWith(DayOfWeek.MONDAY, LocalTime.of(22, 0), LocalTime.of(23, 59))
         val start = local("2026-10-05T23:00")
 
-        assertEquals(business, sort(start, end = local("2026-10-05T23:59"), schedule = late))
+        assertEquals(business, sort(start, end = local("2026-10-05T23:59:30"), schedule = late))
+        assertEquals(business, sort(start, end = local("2026-10-06T00:00"), schedule = late))
+        // Tuesday's hours start at 08:00, so a trip past midnight ran past Monday's.
         assertEquals(ranPast, sort(start, end = local("2026-10-06T00:10"), schedule = late))
-        // 23:59 itself is the end, so a trip starting in the day's last minute is Personal.
-        assertEquals(personal, sort(local("2026-10-05T23:59"), schedule = late))
+        assertEquals(business, sort(local("2026-10-05T23:59:30"), local("2026-10-06T00:00"), late))
+    }
+
+    @Test
+    fun `night hours run on into the next day when it is tracked from midnight`() {
+        // The UK driver's nights: Monday 22:00 to midnight, then Tuesday 00:00 to 04:00.
+        val nights =
+            scheduleWith(DayOfWeek.MONDAY, LocalTime.of(22, 0), LocalTime.of(23, 59))
+                .with(DayOfWeek.TUESDAY, DayHours(true, LocalTime.MIDNIGHT, LocalTime.of(4, 0)))
+        val start = local("2026-10-05T23:30")
+
+        assertEquals(business, sort(start, end = local("2026-10-06T03:00"), schedule = nights))
+        assertEquals(ranPast, sort(start, end = local("2026-10-06T04:10"), schedule = nights))
+        assertEquals(business, sort(local("2026-10-06T01:00"), schedule = nights))
+        assertEquals(personal, sort(local("2026-10-06T04:00"), schedule = nights))
+    }
+
+    @Test
+    fun `every day from 00 00 to 23 59 is Business at any hour and never runs past`() {
+        val always = DayOfWeek.entries.fold(DEFAULT_WORK_SCHEDULE) { week, day ->
+            week.with(day, DayHours(true, LocalTime.MIDNIGHT, LocalTime.of(23, 59)))
+        }
+        val start = local("2026-10-05T23:59:30")
+
+        assertEquals(business, sort(start, end = local("2026-10-06T05:00"), schedule = always))
+        assertEquals(business, sort(local("2026-10-10T03:00"), schedule = always))
     }
 
     // ---- When the clocks change -----------------------------------------------------------------

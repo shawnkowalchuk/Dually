@@ -28,10 +28,12 @@ import com.shawnkowalchuk.milo.core.designsystem.text.categoryWordsRes
 import com.shawnkowalchuk.milo.core.designsystem.text.distanceSpokenRes
 import com.shawnkowalchuk.milo.core.designsystem.text.placesWords
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.trip.TripStatus
 import com.shawnkowalchuk.milo.core.util.formatDistance
-import com.shawnkowalchuk.milo.data.trip.categoriesOffered
+import com.shawnkowalchuk.milo.data.trip.choicesOffered
 
 // The list of today's finished trips, in both of Home's layouts.
 
@@ -53,6 +55,7 @@ internal fun TodayListTile(
     onOpenTrips: () -> Unit,
     recording: Boolean,
     rowActions: TodayRowActions,
+    own: List<OwnCategory> = emptyList(),
 ) {
     val rows = figures?.rows.orEmpty()
     // Which trip has its buttons up. Saved, so that turning the phone keeps it.
@@ -93,6 +96,7 @@ internal fun TodayListTile(
                 open = row.tripId == openTripId,
                 onToggle = { openTripId = row.tripId.takeIf { it != openTripId } },
                 actions = rowActions,
+                own = own,
             )
             if (index < rows.lastIndex) HorizontalDivider()
         }
@@ -132,6 +136,7 @@ private fun TodayRow(
     open: Boolean,
     onToggle: () -> Unit,
     actions: TodayRowActions,
+    own: List<OwnCategory>,
 ) {
     val distance = formatDistance(trip.distanceMetres, format.unit, format.locale)
     FigureRow(
@@ -156,20 +161,27 @@ private fun TodayRow(
     if (open) {
         // The buttons a finished trip has on the Trips screen (since 2026-10-16, Shawn: "have
         // them expand same as the trips screen to edit them"): the other category, and Edit.
+        // Since 2026-12-09 the next choice in the cycle, one's own categories included.
+        val current = trip.category?.let { CategoryChoice(it, trip.categoryName) }
         val marks =
-            categoriesOffered(TripStatus.FINISHED, trip.category).map { category ->
+            choicesOffered(TripStatus.FINISHED, current, own).map { choice ->
                 ActionButton(
-                    label = stringResource(categoryWordsRes(category, ranPastSchedule = false)),
+                    label =
+                        choice.name
+                            ?: stringResource(
+                                categoryWordsRes(choice.kind, ranPastSchedule = false),
+                            ),
                     kind = ActionKind.PLAIN,
-                    onClick = { actions.onMark(trip.tripId, category) },
+                    onClick = { actions.onMark(trip.tripId, choice) },
                     spokenName =
-                        stringResource(
-                            if (category == TripCategory.BUSINESS) {
-                                R.string.trips_action_mark_business
-                            } else {
-                                R.string.trips_action_mark_personal
-                            },
-                        ),
+                        choice.name?.let { stringResource(R.string.trips_action_mark_own, it) }
+                            ?: stringResource(
+                                if (choice.kind == TripCategory.BUSINESS) {
+                                    R.string.trips_action_mark_business
+                                } else {
+                                    R.string.trips_action_mark_personal
+                                },
+                            ),
                 )
             }
         val edit =
@@ -193,6 +205,6 @@ private fun TodayRow(
  * @param onEdit opens the edit screen for the trip.
  */
 internal class TodayRowActions(
-    val onMark: (tripId: Long, category: TripCategory) -> Unit,
+    val onMark: (tripId: Long, choice: CategoryChoice) -> Unit,
     val onEdit: (tripId: Long) -> Unit,
 )

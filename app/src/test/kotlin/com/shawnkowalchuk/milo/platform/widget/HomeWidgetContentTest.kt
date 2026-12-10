@@ -1,5 +1,6 @@
 package com.shawnkowalchuk.milo.platform.widget
 
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.trip.TripStartCause
 import com.shawnkowalchuk.milo.core.trip.TripStatus
@@ -45,11 +46,11 @@ class HomeWidgetContentTest {
 
     private fun content(
         yearTrips: List<Trip>?,
-        centsPerKm: Int? = 70,
+        rate: AllowanceRate? = AllowanceRate(),
         nowMs: Long = at(10, 7),
         activity: TripActivity = TripActivity(),
         unit: DistanceUnit = DistanceUnit.KILOMETRES,
-    ) = homeWidgetContent(activity, yearTrips, centsPerKm, nowMs, zone, Locale.US, unit)
+    ) = homeWidgetContent(activity, yearTrips, rate, nowMs, zone, Locale.US, unit)
 
     @Test
     fun `this month and this year are priced at the one rate, and the rate is named`() {
@@ -92,7 +93,7 @@ class HomeWidgetContentTest {
     fun `a rate set in Settings prices both figures`() {
         val trips = listOf(trip(at(2, 10), 1_000.0), trip(at(10, 2), 100.0))
 
-        val dollars = checkNotNull(content(trips, centsPerKm = 73).dollars)
+        val dollars = checkNotNull(content(trips, rate = AllowanceRate(73)).dollars)
 
         assertEquals("$73", dollars.month)
         assertEquals("$803", dollars.year)
@@ -115,8 +116,8 @@ class HomeWidgetContentTest {
             )
 
         for (cents in listOf(1, 70, 73, 113, 500)) {
-            val inKilometres = content(trips, centsPerKm = cents)
-            val inMiles = content(trips, centsPerKm = cents, unit = DistanceUnit.MILES)
+            val inKilometres = content(trips, rate = AllowanceRate(cents))
+            val inMiles = content(trips, rate = AllowanceRate(cents), unit = DistanceUnit.MILES)
 
             assertEquals("$cents cents", inKilometres.dollars, inMiles.dollars)
         }
@@ -152,7 +153,7 @@ class HomeWidgetContentTest {
 
     @Test
     fun `without the rate there are no dollars, but the trip is still shown`() {
-        val shown = content(listOf(trip(at(10, 2), 100.0)), centsPerKm = null)
+        val shown = content(listOf(trip(at(10, 2), 100.0)), rate = null)
 
         assertNull(shown.dollars)
         assertEquals(CarAction.START_TRIP, shown.screen.action)
@@ -179,12 +180,12 @@ class HomeWidgetContentTest {
     }
 
     @Test
-    fun `the year runs from the 1st of January to the 31st of December, in the phone's zone`() {
+    fun `trips are read from the year before, for a rate year, to the 31st of December`() {
         fun midnightOf(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
 
         val span = yearSpanOf(at(10, 7), zone)
 
-        assertEquals(midnightOf(LocalDate.of(2026, 1, 1)), span.fromMs)
+        assertEquals(midnightOf(LocalDate.of(2025, 1, 1)), span.fromMs)
         assertEquals(midnightOf(LocalDate.of(2027, 1, 1)), span.untilMs)
     }
 }

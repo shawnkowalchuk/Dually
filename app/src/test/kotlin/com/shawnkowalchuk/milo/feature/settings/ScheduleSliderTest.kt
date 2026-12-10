@@ -5,7 +5,6 @@ import com.shawnkowalchuk.milo.core.schedule.areValidHours
 import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,17 +22,10 @@ class ScheduleSliderTest {
         ScheduleDay(day, tracked, start, end, canCopy = false, hoursRefused = false)
 
     @Test
-    fun `the drawn line runs from 4 AM to 10 PM in quarters of an hour, as the design's script`() {
-        val drawn = DRAWN_HOURS_SCALE
-
-        assertEquals(at(4), timeAtMinute(drawn.from))
-        assertEquals(at(22), timeAtMinute(drawn.to))
-        assertEquals(15, drawn.step)
-        assertEquals(30, drawn.minimumSpan)
-        assertEquals(
-            listOf(at(4), at(9), at(13), at(18), at(22)),
-            drawn.marks.map(::hourOfMark),
-        )
+    fun `the line is the whole day in quarters of an hour, whatever hours are stored`() {
+        assertEquals(at(0), timeAtMinute(WHOLE_DAY_SCALE.from))
+        assertEquals(24 * 60, WHOLE_DAY_SCALE.to)
+        assertEquals(15, WHOLE_DAY_SCALE.step)
     }
 
     @Test
@@ -46,24 +38,6 @@ class ScheduleSliderTest {
     }
 
     @Test
-    fun `hours inside the drawn line are shown on it, its two ends included`() {
-        assertSame(DRAWN_HOURS_SCALE, hoursScale(listOf(span(at(8), at(16, 30)))))
-        assertSame(DRAWN_HOURS_SCALE, hoursScale(listOf(span(at(4), at(22)))))
-        assertSame(DRAWN_HOURS_SCALE, hoursScale(emptyList()))
-    }
-
-    @Test
-    fun `hours that reach outside the drawn line are shown on the whole day`() {
-        assertSame(WHOLE_DAY_SCALE, hoursScale(listOf(span(at(3, 59), at(16, 30)))))
-        assertSame(WHOLE_DAY_SCALE, hoursScale(listOf(span(at(8), at(22, 1)))))
-        // One day outside is enough: every slider of the tile stands on the same line.
-        assertSame(
-            WHOLE_DAY_SCALE,
-            hoursScale(listOf(span(at(8), at(16, 30)), span(at(0), at(23, 59)))),
-        )
-    }
-
-    @Test
     fun `every hours a day can be stored with stand on a line, where they are`() {
         // The earliest start and the latest end there are, and a time between two quarters.
         for (stored in listOf(
@@ -71,7 +45,7 @@ class ScheduleSliderTest {
             span(at(0), at(23, 59)),
             span(at(8, 7), at(9)),
         )) {
-            val line = hoursScale(listOf(stored))
+            val line = WHOLE_DAY_SCALE
 
             assertTrue(stored.start >= line.from && stored.end <= line.to)
             assertEquals(
@@ -103,7 +77,7 @@ class ScheduleSliderTest {
 
     @Test
     fun `whatever a handle is moved to, on either line, is hours the schedule takes`() {
-        for (line in listOf(DRAWN_HOURS_SCALE, WHOLE_DAY_SCALE)) {
+        for (line in listOf(WHOLE_DAY_SCALE)) {
             val whole = Span(line.from, line.to)
             for (step in 0..(line.to - line.from) / line.step) {
                 val fraction = step.toFloat() / ((line.to - line.from) / line.step)
@@ -124,7 +98,7 @@ class ScheduleSliderTest {
     @Test
     fun `a slider shows what is stored until its own handle is moved`() {
         val stored = span(at(8), at(16, 30))
-        val moving = HeldHours(DayOfWeek.FRIDAY, span(at(7), at(16, 30)), DRAWN_HOURS_SCALE)
+        val moving = HeldHours(DayOfWeek.FRIDAY, span(at(7), at(16, 30)), WHOLE_DAY_SCALE)
 
         assertEquals(stored, shownSpan(DayOfWeek.MONDAY, stored, held = null))
         assertEquals(stored, shownSpan(DayOfWeek.MONDAY, stored, moving))
@@ -136,7 +110,7 @@ class ScheduleSliderTest {
     @Test
     fun `the one slider of the week stands for every day while its handle is moved`() {
         val stored = span(at(8), at(16, 30))
-        val moving = HeldHours(day = null, span(at(9), at(16, 30)), DRAWN_HOURS_SCALE)
+        val moving = HeldHours(day = null, span(at(9), at(16, 30)), WHOLE_DAY_SCALE)
 
         assertEquals(moving.span, shownSpan(null, stored, moving))
         assertEquals(moving.span, shownSpan(DayOfWeek.TUESDAY, stored, moving))
@@ -149,13 +123,13 @@ class ScheduleSliderTest {
 
         assertEquals(5 * 510, shownWeeklyMinutes(days, held = null))
         // The week's handle an hour later: five days, an hour less each.
-        val week = HeldHours(day = null, span(at(9), at(16, 30)), DRAWN_HOURS_SCALE)
+        val week = HeldHours(day = null, span(at(9), at(16, 30)), WHOLE_DAY_SCALE)
         assertEquals(5 * 450, shownWeeklyMinutes(days, week))
         // One day's handle: that day only.
-        val friday = HeldHours(DayOfWeek.FRIDAY, span(at(8), at(12)), DRAWN_HOURS_SCALE)
+        val friday = HeldHours(DayOfWeek.FRIDAY, span(at(8), at(12)), WHOLE_DAY_SCALE)
         assertEquals(4 * 510 + 240, shownWeeklyMinutes(days, friday))
         // A day that is switched off adds nothing, whatever its slider would show.
-        val saturday = HeldHours(DayOfWeek.SATURDAY, span(at(8), at(12)), DRAWN_HOURS_SCALE)
+        val saturday = HeldHours(DayOfWeek.SATURDAY, span(at(8), at(12)), WHOLE_DAY_SCALE)
         assertEquals(5 * 510, shownWeeklyMinutes(days, saturday))
     }
 }

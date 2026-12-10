@@ -1,12 +1,30 @@
 package com.shawnkowalchuk.milo.ios
 
+import com.shawnkowalchuk.milo.core.allowance.DEFAULT_RATE_AFTER
+import com.shawnkowalchuk.milo.core.allowance.MAX_CENTS_PER_KM
+import com.shawnkowalchuk.milo.core.allowance.MIN_CENTS_PER_KM
+import com.shawnkowalchuk.milo.core.allowance.RateYearStart
+import com.shawnkowalchuk.milo.core.allowance.SecondRate
+import com.shawnkowalchuk.milo.core.allowance.centsIn
+import com.shawnkowalchuk.milo.core.allowance.formatRate
+import com.shawnkowalchuk.milo.core.allowance.isValidYearStart
+import com.shawnkowalchuk.milo.core.allowance.parseCentsPerKm
+import com.shawnkowalchuk.milo.core.allowance.parseRateAfter
+import com.shawnkowalchuk.milo.core.schedule.MAX_OWN_CATEGORIES
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
+import com.shawnkowalchuk.milo.core.schedule.PLAIN_CATEGORY_NAMES
+import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
+import com.shawnkowalchuk.milo.core.schedule.areValidHours
+import com.shawnkowalchuk.milo.core.schedule.newCategoryName
 import com.shawnkowalchuk.milo.core.text.Locale
+import com.shawnkowalchuk.milo.core.text.formatText
 import com.shawnkowalchuk.milo.core.time.DayOfWeek
 import com.shawnkowalchuk.milo.core.time.secondsIntoDay
 import com.shawnkowalchuk.milo.core.time.timeOfSecondOfDay
 import com.shawnkowalchuk.milo.core.trip.MAX_ADJUST_STEPS
 import com.shawnkowalchuk.milo.core.trip.shownAdjustPercent
+import com.shawnkowalchuk.milo.core.util.AppLook
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.formatClockTime
 import com.shawnkowalchuk.milo.core.util.formatShortDayOfWeek
@@ -16,12 +34,19 @@ import com.shawnkowalchuk.milo.data.settings.GRACE_PERIOD_CHOICE
 import com.shawnkowalchuk.milo.data.settings.MINIMUM_TRIP_DISTANCE_CHOICE
 import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.settings.PARKED_LIMIT_CHOICE
+import com.shawnkowalchuk.milo.data.settings.REMINDER_DAYS
 import com.shawnkowalchuk.milo.data.settings.SettingsStore
+import com.shawnkowalchuk.milo.data.settings.changeAllowanceRate
 import com.shawnkowalchuk.milo.data.settings.isEmailAddress
 import com.shawnkowalchuk.milo.data.settings.isReportText
 import com.shawnkowalchuk.milo.data.settings.reportTextOrNull
 import com.shawnkowalchuk.milo.data.settings.setDistanceAdjustSteps
 import com.shawnkowalchuk.milo.data.settings.setDistanceUnit
+import com.shawnkowalchuk.milo.data.settings.setHomeWidgetEnabled
+import com.shawnkowalchuk.milo.data.settings.setLook
+import com.shawnkowalchuk.milo.data.settings.setNothingRecordedEnabled
+import com.shawnkowalchuk.milo.data.settings.setNothingRecordedTime
+import com.shawnkowalchuk.milo.data.settings.setOwnCategories
 import com.shawnkowalchuk.milo.data.settings.setParkedLimitSeconds
 
 /**
@@ -58,6 +83,110 @@ class IosSettings internal constructor(
 
     suspend fun setMiles(miles: Boolean) = change {
         settings.setDistanceUnit(if (miles) DistanceUnit.MILES else DistanceUnit.KILOMETRES)
+    }
+
+    /** The look, as Android's Look tile: the screens and the widget follow it, never the phone's. */
+    suspend fun setLight(light: Boolean) =
+        change { settings.setLook(if (light) AppLook.LIGHT else AppLook.DARK) }
+
+    /** The monthly reminder's switch, as Android's ("Remind me to send the report"). */
+    suspend fun setReminder(on: Boolean) = change { settings.setReminderEnabled(on) }
+
+    /** The reminder's day a day earlier or later, between the 1st and the 31st. */
+    suspend fun stepReminderDay(later: Boolean) = change {
+        settings.setReminderDay(
+            (it.reminderDay + if (later) 1 else -1).coerceIn(
+                REMINDER_DAYS.first,
+                REMINDER_DAYS.last,
+            ),
+        )
+    }
+
+    /** The daily check's switch ("Tell me when no trip has been recorded"). */
+    suspend fun setDailyCheck(on: Boolean) = change { settings.setNothingRecordedEnabled(on) }
+
+    /** The daily check's time, in minutes from midnight. */
+    suspend fun setDailyCheckTime(minute: Int) = change {
+        settings.setNothingRecordedTime(timeOfSecondOfDay(minute * SECONDS_PER_MINUTE.toLong()))
+    }
+
+    /** The home-screen widget's switch: off, it says so and has no button. */
+    suspend fun setWidget(on: Boolean) = change { settings.setHomeWidgetEnabled(on) }
+
+    /**
+     * The rate as typed in money a kilometre or a mile, whichever unit is shown ("0.70"), as
+     * Android's field takes it. Returns false, storing nothing, for what is not a rate between
+     * its limits.
+     */
+    suspend fun setWidgetRate(typed: String): Boolean {
+        val cents = parseCentsPerKm(typed) ?: return false
+        change { settings.changeAllowanceRate { it.copy(cents = cents) } }
+        return true
+    }
+
+    /** The second rate's switch (2026-12-09): on, the first rate's after 10,000; off, none. */
+    suspend fun setSecondRate(on: Boolean) = change {
+        settings.changeAllowanceRate {
+            it.copy(second = if (on) SecondRate(it.cents, DEFAULT_RATE_AFTER) else null)
+        }
+    }
+
+    /** The second rate as typed; false, storing nothing, for what is not a rate. */
+    suspend fun setSecondRateTyped(typed: String): Boolean {
+        val cents = parseCentsPerKm(typed) ?: return false
+        change { settings.changeAllowanceRate { it.copy(second = it.second?.copy(cents = cents)) } }
+        return true
+    }
+
+    /**
+     * Adds one's own category (2026-12-09), Business or Personal for good: false, storing
+     * nothing, for a name that is empty, too long, taken, or past the eighth.
+     */
+    suspend fun addCategory(typed: String, business: Boolean): Boolean {
+        val now = settings.current().ownCategories
+        val name = newCategoryName(typed, now, PLAIN_CATEGORY_NAMES) ?: return false
+        if (now.size >= MAX_OWN_CATEGORIES) return false
+        val kind = if (business) TripCategory.BUSINESS else TripCategory.PERSONAL
+        settings.setOwnCategories(now + OwnCategory(name, kind))
+        return true
+    }
+
+    /** Removes one's own category; its trips stay Business or Personal, without its name. */
+    suspend fun removeCategory(name: String): SettingsText = change { now ->
+        settings.setOwnCategories(now.ownCategories.filterNot { it.name == name })
+    }
+
+    /** The distance a year at the first rate, as typed; false for what is not one. */
+    suspend fun setRateAfter(typed: String): Boolean {
+        val after = parseRateAfter(typed) ?: return false
+        change { settings.changeAllowanceRate { it.copy(second = it.second?.copy(after = after)) } }
+        return true
+    }
+
+    /** The day the rate's year starts on (1 to 12, 1 to 31); February 29 is kept as the 28th. */
+    suspend fun setRateYearStart(month: Int, day: Int): SettingsText = change {
+        val kept = if (month == 2 && day == 29) 28 else day
+        if (isValidYearStart(month, kept)) {
+            settings.changeAllowanceRate { it.copy(yearStart = RateYearStart(month, kept)) }
+        }
+    }
+
+    /**
+     * One day's own hours (2026-11-15 on the iPhone), as Android's week shown day by day: the
+     * start and end of [dayIndex] (0 is Monday) in minutes from midnight. Returns false,
+     * storing nothing, if the end is not after the start.
+     */
+    suspend fun setDayHours(dayIndex: Int, startMinute: Int, endMinute: Int): Boolean {
+        val start = timeOfSecondOfDay(startMinute * SECONDS_PER_MINUTE.toLong())
+        val end = timeOfSecondOfDay(endMinute * SECONDS_PER_MINUTE.toLong())
+        if (!areValidHours(start, end)) return false
+        val day = DayOfWeek.entries[dayIndex]
+        change { now ->
+            settings.setSchedule(
+                now.schedule.with(day, now.schedule.on(day).copy(start = start, end = end)),
+            )
+        }
+        return true
     }
 
     suspend fun setDrivingAlert(on: Boolean) = change { settings.setDrivingAlertEnabled(on) }
@@ -141,6 +270,8 @@ class IosSettings internal constructor(
     private fun text(now: MiloSettings): SettingsText {
         val localeNow = locale()
         val twentyFour = !usesTwelveHourClock(localeNow)
+        val rate = now.allowanceRate
+        val rateUnit = if (rate.unit == DistanceUnit.MILES) "mi" else "km"
         val unit = now.distanceUnit
         val schedule = now.schedule
         val tracked = DayOfWeek.entries.filter { schedule.on(it).tracked }
@@ -155,15 +286,39 @@ class IosSettings internal constructor(
                 (day.end.secondsIntoDay() - day.start.secondsIntoDay()) / SECONDS_PER_MINUTE
             }
         return SettingsText(
+            ownCategories =
+                now.ownCategories.map {
+                    OwnCategoryText(
+                        it.name,
+                        if (it.kind ==
+                            TripCategory.BUSINESS
+                        ) {
+                            "Business"
+                        } else {
+                            "Personal"
+                        },
+                    )
+                },
+            canAddCategory = now.ownCategories.size < MAX_OWN_CATEGORIES,
             reportName = now.reportName.orEmpty(),
             reportCompany = now.reportCompany.orEmpty(),
             reportVehicle = now.reportVehicle.orEmpty(),
             accountantEmail = now.accountantEmail.orEmpty(),
             miles = unit == DistanceUnit.MILES,
+            light = now.look == AppLook.LIGHT,
             drivingAlert = now.drivingAlertEnabled,
             days =
                 DayOfWeek.entries.map {
-                    WorkDayText(formatShortDayOfWeek(it, localeNow), schedule.on(it).tracked)
+                    val day = schedule.on(it)
+                    WorkDayText(
+                        name = formatShortDayOfWeek(it, localeNow),
+                        tracked = day.tracked,
+                        startMinute = day.start.secondsIntoDay() / SECONDS_PER_MINUTE,
+                        endMinute = day.end.secondsIntoDay() / SECONDS_PER_MINUTE,
+                        hours =
+                            formatClockTime(day.start, localeNow, twentyFour) + " – " +
+                                formatClockTime(day.end, localeNow, twentyFour),
+                    )
                 },
             startMinute = first.start.secondsIntoDay() / SECONDS_PER_MINUTE,
             endMinute = first.end.secondsIntoDay() / SECONDS_PER_MINUTE,
@@ -194,7 +349,56 @@ class IosSettings internal constructor(
             adjustment = adjustText(now.distanceAdjustSteps),
             adjustUp = now.distanceAdjustSteps < MAX_ADJUST_STEPS,
             adjustDown = now.distanceAdjustSteps > -MAX_ADJUST_STEPS,
+            reminderOn = now.reminderEnabled,
+            reminderDay = "Day ${now.reminderDay}",
+            reminderLine = "Daily from the ${ordinal(now.reminderDay)} until the report is sent",
+            reminderEarlier = now.reminderDay > REMINDER_DAYS.first,
+            reminderLater = now.reminderDay < REMINDER_DAYS.last,
+            dailyCheckOn = now.nothingRecorded.enabled,
+            dailyCheckMinute = now.nothingRecorded.checkAt.secondsIntoDay() / SECONDS_PER_MINUTE,
+            dailyCheckTime = formatClockTime(now.nothingRecorded.checkAt, localeNow, twentyFour),
+            widgetOn = now.homeWidgetEnabled,
+            widgetRate = formatRate(rate.cents, localeNow) + "/" + rateUnit,
+            widgetRateField =
+                if (now.distanceUnit == DistanceUnit.MILES) "Rate a mile" else "Rate a kilometre",
+            widgetRateLimits = "Type the rate, such as 0.70: from " +
+                formatRate(MIN_CENTS_PER_KM, localeNow) + " to " +
+                formatRate(MAX_CENTS_PER_KM, localeNow) + ".",
+            widgetRateOtherUnit =
+                if (rate.unit == now.distanceUnit) {
+                    null
+                } else {
+                    val other = if (now.distanceUnit == DistanceUnit.MILES) "mile" else "km"
+                    val own = if (rate.unit == DistanceUnit.MILES) "mile" else "km"
+                    "${formatRate(rate.cents, localeNow)} per $own is " +
+                        "${formatRate(
+                            centsIn(rate.cents, rate.unit, now.distanceUnit),
+                            localeNow,
+                        )} per $other"
+                },
+            secondRateOn = rate.second != null,
+            secondRate = rate.second?.let { formatRate(it.cents, localeNow) + "/" + rateUnit },
+            rateAfter = rate.second?.let {
+                formatText(localeNow, "%,d", it.after) +
+                    " $rateUnit a year"
+            },
+            rateAfterField = "Business $rateUnit a year at the first rate",
+            rateYearStartMonth = rate.yearStart.month,
+            rateYearStartDay = rate.yearStart.day,
         )
+    }
+
+    /** "1st", "2nd", "3rd", "4th", "11th", "21st", as Android's four reminder strings pick. */
+    private fun ordinal(day: Int): String {
+        val suffix =
+            when {
+                day % 100 in 11..13 -> "th"
+                day % 10 == 1 -> "st"
+                day % 10 == 2 -> "nd"
+                day % 10 == 3 -> "rd"
+                else -> "th"
+            }
+        return "$day$suffix"
     }
 
     private companion object {
@@ -234,8 +438,15 @@ fun unitWord(unit: DistanceUnit): String = if (unit == DistanceUnit.MILES) "mi" 
 private fun com.shawnkowalchuk.milo.data.settings.SteppedChoice.next(value: Int, up: Boolean) =
     if (up) stepUp(value) else stepDown(value)
 
-/** One day of the work schedule, as its button says it. */
-data class WorkDayText(val name: String, val tracked: Boolean)
+/** One day of the work schedule, as its button says it, and its own hours. */
+data class WorkDayText(
+    val name: String,
+    val tracked: Boolean,
+    val startMinute: Int = 0,
+    val endMinute: Int = 0,
+    /** "8:00 AM – 4:30 PM". */
+    val hours: String = "",
+)
 
 /** The Settings screen's values, worded, and which steps are left. */
 data class SettingsText(
@@ -245,6 +456,8 @@ data class SettingsText(
     val reportVehicle: String,
     val accountantEmail: String,
     val miles: Boolean,
+    /** The light look picked in Settings; dark until it is (since 2026-11-15 on the iPhone). */
+    val light: Boolean,
     val drivingAlert: Boolean,
     /** Monday first. */
     val days: List<WorkDayText>,
@@ -270,4 +483,36 @@ data class SettingsText(
     val adjustment: String,
     val adjustUp: Boolean,
     val adjustDown: Boolean,
+    /** The monthly reminder (2026-11-15 on the iPhone): its switch, "Day 1", Android's line. */
+    val reminderOn: Boolean,
+    val reminderDay: String,
+    val reminderLine: String,
+    val reminderEarlier: Boolean,
+    val reminderLater: Boolean,
+    /** The daily check: its switch and its time, in minutes from midnight and as shown. */
+    val dailyCheckOn: Boolean,
+    val dailyCheckMinute: Int,
+    val dailyCheckTime: String,
+    /** The home-screen widget: its switch, the rate ("$0.70/km"), the field's name, its limits. */
+    val widgetOn: Boolean,
+    val widgetRate: String,
+    val widgetRateField: String,
+    val widgetRateLimits: String,
+    /** A rate stored in the other unit: "$0.70 per km is $1.13 per mile"; null if it is not. */
+    val widgetRateOtherUnit: String?,
+    /** The second rate (2026-12-09): its switch, "£0.45/mi", and "10,000 mi a year". */
+    val secondRateOn: Boolean,
+    val secondRate: String?,
+    val rateAfter: String?,
+    val rateAfterField: String,
+    /** The day the rate's year starts on: 1 to 12, and 1 to 31. */
+    val rateYearStartMonth: Int,
+    val rateYearStartDay: Int,
+    /** One's own categories (2026-12-09): "Medical", "Personal", in the order added. */
+    val ownCategories: List<OwnCategoryText> = emptyList(),
+    /** Whether another can be added: fewer than eight. */
+    val canAddCategory: Boolean = true,
 )
+
+/** One of one's own categories in Settings. */
+data class OwnCategoryText(val name: String, val kind: String)

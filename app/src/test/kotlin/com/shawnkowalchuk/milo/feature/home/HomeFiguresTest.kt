@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.feature.home
 
 import com.shawnkowalchuk.milo.R
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.designsystem.text.PlaceSide
 import com.shawnkowalchuk.milo.core.designsystem.text.PlacesText
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
@@ -127,8 +128,8 @@ class HomeFiguresTest {
         assertEquals(DistanceUnit.MILES, figures.unit)
         // The month: 0.7 + 0.7 + 0.7 + 7.6 mi of Business.
         assertEquals(97L, figures.month.businessTenths)
-        // The dollars are priced from kilometres whatever is shown: 1.1 + 1.1 + 1.1 + 12.3 km.
-        assertEquals(156L, figures.month.businessKmTenths)
+        // The money is priced at the rate in its own unit whatever is shown: 15.6 km at 70¢.
+        assertEquals(1_092L, figures.month.cents(AllowanceRate()))
         // Today: 0.7 + 7.6 mi of Business, and 3.1 mi Personal kept apart.
         assertEquals(Tally(2, 83), figures.todayTotals.business)
         assertEquals(Tally(1, 31), figures.todayTotals.personal)
@@ -137,7 +138,7 @@ class HomeFiguresTest {
         // The same reading in kilometres is what it was.
         val inKilometres = homeTrips(today, denver, month, DistanceUnit.KILOMETRES)
         assertEquals(156L, inKilometres.month.businessTenths)
-        assertEquals(156L, inKilometres.month.businessKmTenths)
+        assertEquals(1_092L, inKilometres.month.cents(AllowanceRate()))
         assertEquals(Tally(2, 134), inKilometres.todayTotals.business)
         assertEquals(DistanceUnit.KILOMETRES, inKilometres.unit)
     }

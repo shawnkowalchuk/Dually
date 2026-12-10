@@ -107,6 +107,7 @@ private fun Trip.onReport(): ReportTrip = ReportTrip(
             null -> null
         },
     label = label,
+    ownCategory = categoryName,
     // The address: the report names it from the paired vehicles (`mileageReport`).
     vehicle = vehicleAddress,
 )

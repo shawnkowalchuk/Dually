@@ -60,10 +60,10 @@ class TripCorrections(
      *
      * @return true if the trip was marked, on the same terms as [apply].
      */
-    suspend fun mark(tripId: Long, category: TripCategory): Boolean {
+    suspend fun mark(tripId: Long, category: TripCategory, name: String? = null): Boolean {
         val outcome =
             try {
-                trips.setCategoryByHand(tripId, category)
+                trips.setCategoryByHand(tripId, category, name)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -72,7 +72,7 @@ class TripCorrections(
                 eventLog.add(clock(), EventCategory.ERROR, what, failure.stackTraceToString())
                 return false
             }
-        eventLog.add(clock(), EventCategory.TRIP, markedText(tripId, category, outcome))
+        eventLog.add(clock(), EventCategory.TRIP, markedText(tripId, category, outcome, name))
         return outcome is CategoryChangeOutcome.Done
     }
 }
@@ -123,11 +123,14 @@ internal fun markedText(
     tripId: Long,
     category: TripCategory,
     outcome: CategoryChangeOutcome,
+    name: String? = null,
 ): String = when (outcome) {
     is CategoryChangeOutcome.Done -> {
         val metres = outcome.trip.distanceMetres.roundToInt()
-        "Trip $tripId: marked ${category.inWords()} by hand on the Trips screen ($metres m, " +
-            "was ${outcome.was.inWords()}). Nothing else about it changed, and the work " +
+        "Trip $tripId: marked ${category.inWords(name)} by hand on the Trips screen ($metres m, " +
+            "was ${outcome.was.inWords(
+                outcome.wasName,
+            )}). Nothing else about it changed, and the work " +
             "schedule no longer decides what it is"
     }
 
@@ -140,7 +143,7 @@ internal fun markedText(
                 found.status != TripStatus.FINISHED -> "it is ${found.status.inWords()}"
                 else -> "it is ${found.category.inWords()} already"
             }
-        "Trip $tripId: mark as ${category.inWords()} refused on the Trips screen: $why. " +
+        "Trip $tripId: mark as ${category.inWords(name)} refused on the Trips screen: $why. " +
             "Nothing changed"
     }
 }

@@ -85,7 +85,7 @@ fun reportCsv(report: MileageReport, words: CsvWords): String {
                 trip.endedAtMs?.let { formatIsoTime(it, report.zone) }.orEmpty(),
                 trip.from.orEmpty(),
                 trip.to.orEmpty(),
-                trip.label.orEmpty(),
+                listOfNotNull(trip.ownCategory, trip.label).joinToString(" · "),
                 trip.vehicle.orEmpty(),
                 (if (trip.personal) words.personal else words.business)
                     .takeIf { report.listsPersonal },
