@@ -141,6 +141,7 @@
 				D0A100000000000000000141 /* Resources */,
 				D0B100000000000000000221 /* Embed Foundation Extensions */,
 				D0A100000000000000000123 /* Add the online backup's Firebase settings */,
+				D0A100000000000000000124 /* Make symbol files for Firebase's frameworks */,
 			);
 			buildRules = (
 			);
@@ -299,6 +300,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# The online backup's Firebase settings (ADR-012, ADR-016) are kept outside the repository, in\n# ~/keys, and copied into the app here, with the Google sign-in's address scheme. A Release\n# build without them stops; a Debug build without them has no backup to offer.\nKEYS=\"$HOME/keys/dually-GoogleService-Info.plist\"\nCOPY=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\nINFO=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nif [ ! -f \"$KEYS\" ]; then\n  if [ \"$CONFIGURATION\" = \"Release\" ]; then\n    echo \"error: $KEYS is missing: a Release build needs the online backup's Firebase settings (ADR-016)\"\n    exit 1\n  fi\n  rm -f \"$COPY\"\n  exit 0\nfi\nset -e\ncp \"$KEYS\" \"$COPY\"\nSCHEME=$(/usr/libexec/PlistBuddy -c \"Print :REVERSED_CLIENT_ID\" \"$KEYS\")\n/usr/libexec/PlistBuddy -c \"Delete :CFBundleURLTypes\" \"$INFO\" >/dev/null 2>&1 || true\n/usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes array\" -c \"Add :CFBundleURLTypes:0 dict\" -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes array\" -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $SCHEME\" \"$INFO\"\n";
+		};
+		D0A100000000000000000124 /* Make symbol files for Firebase's frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Make symbol files for Firebase's frameworks";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Firebase's ready-built frameworks (Firestore, absl, grpc, grpcpp, openssl_grpc) come without\n# symbol files, so an upload to App Store Connect said \"Upload Symbols Failed\" for each (build 18).\n# For an archive only, this makes one for every framework in the app that has none, from its\n# binary: Apple then matches crash reports by the framework's UUID.\nif [ \"$ACTION\" != \"install\" ]; then\n  exit 0\nfi\nset -e\nmkdir -p \"$DWARF_DSYM_FOLDER_PATH\"\nfor framework in \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"/*.framework; do\n  [ -d \"$framework\" ] || continue\n  name=$(basename \"$framework\" .framework)\n  dsym=\"$DWARF_DSYM_FOLDER_PATH/$name.framework.dSYM\"\n  [ -d \"$dsym\" ] && continue\n  xcrun dsymutil \"$framework/$name\" -o \"$dsym\" 2>&1 | grep -v \"no debug symbols\" || true\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

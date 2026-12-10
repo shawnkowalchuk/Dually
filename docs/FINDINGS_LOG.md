@@ -12,6 +12,12 @@
 
 ---
 
+## 2026-12-09 — `[FIX]` No more "Upload Symbols Failed" when the iPhone app is uploaded
+
+**What changed.** Build 18's upload from Xcode's Organizer succeeded but listed "Upload Symbols Failed" five times: Firebase's ready-built frameworks (FirebaseFirestoreInternal, absl, grpc, grpcpp, openssl_grpc) come without dSYMs. A last build step on the app target, "Make symbol files for Firebase's frameworks", runs only for an archive (`ACTION=install`) and makes a dSYM with `dsymutil` for every framework in the app that has none.
+
+**Why it is built this way.** The frameworks carry no debug information, so these dSYMs hold only each binary's UUID: enough for Apple to accept them and match crash reports, not to name functions inside Firebase (nothing could, short of building Firebase from source, which makes every build far slower). Checked on a test archive: the UUIDs match and a local export writes all seven symbol files with no failure.
+
 ## 2026-12-09 — `[FEATURE]` Trip categories of one's own, on both phones and both car screens
 
 **What changed.** Settings has a "Trip categories" tile: up to 8 categories, each Business or Personal for good. A trip's category button (Home, Trips, the iPhone's trip sheet, Android Auto, CarPlay) steps through Business, Personal and one's own; the edit screens offer them all. Trips shows each category's total for the month; a Business category's name is printed in the report's purpose. Room goes to version 10 (`trips.categoryName`). Shawn's answers: both phones and the car screens; any category can be Business; a Settings tile.
