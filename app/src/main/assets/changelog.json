@@ -2,7 +2,7 @@
   "releases": [
     {
       "version": "1.0.2",
-      "date": null,
+      "date": "2026-12-09",
       "changes": [
         {
           "kind": "new",
@@ -12,7 +12,7 @@
         {
           "kind": "new",
           "title": "Trip categories of your own",
-          "body": "Add your own categories in Settings, such as Medical or Client visits, each Business or Personal. Tapping a trip's Business or Personal button, on the phone or on Android Auto, now steps through yours too, and Trips shows each category's total for the month. A Business category's trips go on the report with its name."
+          "body": "Add your own categories in Settings, such as Medical or Client visits, each Business or Personal. Tapping a trip's Business or Personal button, on the phone or on Android Auto, now steps through yours too, and Trips shows each category's total for the month. A Business category's trips go on the report with its name. With the online backup, your categories are on all your phones."
         },
         {
           "kind": "improved",

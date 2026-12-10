@@ -74,6 +74,19 @@ jobs:
       # The same four gates, in the same order, that are run locally before a change is called
       # done: formatting, Android Lint, unit tests, then a debug build. The shared module's tests
       # (ADR-014, phase 3) run here on Android's side; their iOS run needs a Mac and is run there.
+      # The build's plugins are downloaded first, with two more tries 30 seconds
+      # apart: twice on 2026-12-09 a run failed at once because Maven Central and the plugin
+      # portal both answered "not found" for a plugin they hold, and a re-run passed. A failure
+      # here after three tries is a real one; the code is only checked in the next step.
+      - name: Download the build's plugins
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --quiet help && exit 0
+            echo "Download try $attempt failed; trying again in 30 seconds."
+            sleep 30
+          done
+          exit 1
+
       - name: Check, test and build
         run: ./gradlew spotlessCheck lintDebug testDebugUnitTest :shared:testAndroidHostTest assembleDebug
 
