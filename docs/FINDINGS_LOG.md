@@ -12,6 +12,12 @@
 
 ---
 
+## 2026-12-09 — `[CHANGE]` The trip categories go to every phone; CI retries the download of the build's plugins
+
+**What changed.** Shawn asked to work on the gaps left by the categories. (1) **The `[DEBT]` "the category list is per phone" is paid:** a fourth shared document, `users/{uid}/shared/categories` (`SHARED_CATEGORIES`, `CloudShared.kt`), holds the list as it is stored on the phone; the list uploaded last wins, as for the report details and the service book, and a phone that changed its own since its last upload keeps it. (2) **CI downloads the build's plugins in a step of its own, tried three times 30 seconds apart** (`.github/workflows/ci.yml`): twice today a run failed in 27 s because Maven Central and the Gradle plugin portal both answered "not found" for the Compose compiler plugin they hold, and a re-run passed. (3) **Phones on 1.0.1 and trip names: not changed, left for Shawn.** A 1.0.1 phone does not skip a trip it cannot read: `cloudTripsOf` leaves it out, so the trip goes from that phone's copy of the logbook (never from the phone that recorded it, nor from the cloud) until it updates. Firestore's rules allow one field per document (`json`), so the fix would be the names in a document of their own beside the trips, a change to the trip sync that waits for his decision.
+
+**Why the rules come first.** An upload is one batch, all or nothing. A phone with this change writes `shared/categories` at its next upload; if the published rules do not allow that name, the whole batch is refused and the backup stops. The rules (`firebase/firestore.rules`, with `categories` added in both places and in `rules.test.js`) must be published (`firebase/README.md`) before any build with this change reaches a phone. Phones on 1.0.2 and older read the shared folder by name and never upload this document, so they neither read nor remove it.
+
 ## 2026-12-09 — `[FIX]` No more "Upload Symbols Failed" when the iPhone app is uploaded
 
 **What changed.** Build 18's upload from Xcode's Organizer succeeded but listed "Upload Symbols Failed" five times: Firebase's ready-built frameworks (FirebaseFirestoreInternal, absl, grpc, grpcpp, openssl_grpc) come without dSYMs. A last build step on the app target, "Make symbol files for Firebase's frameworks", runs only for an archive (`ACTION=install`) and makes a dSYM with `dsymutil` for every framework in the app that has none.
@@ -25,7 +31,7 @@
 **Why it is built this way.**
 - **A name on top of the kind, not a third kind.** Every rule that counts, reports, prices and syncs reads Business or Personal; a name beside it changes none of them, and a removed category leaves a plain Business or Personal trip.
 - **The backup writes `categoryName` only when it is set** (`@EncodeDefault(NEVER)`), with no new format version. Phones on 1.0.1 refuse a key they do not know, so a trip *with* a name cannot be read by them: one phone on 1.0.2 and one on 1.0.1 sharing the backup will refuse a file or cloud trip that has a category name, until the older one updates. Every other trip reads as before.
-- **`[DEBT]` The category list is per phone.** It is not in the backup's shared settings, so a second phone does not get it. Trips still carry their names to every phone and show them; on a phone without the list, a press continues from the trip's kind. Syncing the list means a change to the shared settings document and its rules (ADR-017). `// TODO(debt)` not added: the gap is in what is stored, not in one line of code.
+- **`[DEBT]` (paid the same evening, see above) The category list is per phone.** It is not in the backup's shared settings, so a second phone does not get it. Trips still carry their names to every phone and show them; on a phone without the list, a press continues from the trip's kind. Syncing the list means a change to the shared settings document and its rules (ADR-017). `// TODO(debt)` not added: the gap is in what is stored, not in one line of code.
 - **The schedule never sets a name.** A re-sort, an edit that changes the kind, and the past-hours notification (Shawn chose not to change it) file plain Business or Personal; only a press or the edit screen's choice sets one.
 - **Not proven on a phone:** unit tests, the Android build and the iPhone simulator build only.
 

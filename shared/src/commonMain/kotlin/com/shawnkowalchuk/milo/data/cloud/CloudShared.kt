@@ -13,12 +13,16 @@ import com.shawnkowalchuk.milo.data.settings.changeServiceBook
 import com.shawnkowalchuk.milo.data.settings.knownVehiclesJson
 import com.shawnkowalchuk.milo.data.settings.knownVehiclesOf
 import com.shawnkowalchuk.milo.data.settings.mergeKnownVehicles
+import com.shawnkowalchuk.milo.data.settings.ownCategoriesJson
+import com.shawnkowalchuk.milo.data.settings.ownCategoriesOf
+import com.shawnkowalchuk.milo.data.settings.setOwnCategories
 import com.shawnkowalchuk.milo.data.transfer.ExportJson
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
 // The settings every phone of an online backup account shares (ADR-017, step 3, 2026-11-14):
-// the report details, the service book and the odometer readings. Work hours and the trip
+// the report details, the service book and the odometer readings; since 2026-12-09 one's own
+// trip categories, the change uploaded last winning, as for the report details. Work hours and the trip
 // rules stay each phone's own: each phone records its own trips.
 //
 // Each is one document under `users/{account}/shared/`. The report details and the service
@@ -37,6 +41,9 @@ const val SHARED_ODOMETER = "$CLOUD_SHARED/odometer"
  * iPhone's are the same as one of Android's. Merged as a set, as the odometer readings are.
  */
 const val SHARED_VEHICLES = "$CLOUD_SHARED/vehicles"
+
+/** One's own trip categories (2026-12-09), in their order. */
+const val SHARED_CATEGORIES = "$CLOUD_SHARED/categories"
 
 /** The details the report prints, as every phone shares them. */
 @Serializable
@@ -89,6 +96,7 @@ fun sharedDocuments(settings: MiloSettings): List<CloudDocument> = listOf(
     ),
     CloudDocument(SHARED_ODOMETER, odometerJson(settings.odometerReadings.map { it.shared() })),
     CloudDocument(SHARED_VEHICLES, knownVehiclesJson(settings.accountVehicles())),
+    CloudDocument(SHARED_CATEGORIES, ownCategoriesJson(settings.ownCategories)),
 )
 
 private fun odometerJson(readings: Collection<SharedReading>): String = ExportJson.encodeToString(
@@ -101,7 +109,17 @@ private fun odometerJson(readings: Collection<SharedReading>): String = ExportJs
  * settings could not be read: then what the cloud holds is neither written nor removed.
  */
 fun CloudSnapshot.withShared(settings: MiloSettings?): CloudSnapshot = if (settings == null) {
-    copy(unknown = unknown + setOf(SHARED_REPORT, SHARED_SERVICE, SHARED_ODOMETER, SHARED_VEHICLES))
+    copy(
+        unknown =
+            unknown +
+                setOf(
+                    SHARED_REPORT,
+                    SHARED_SERVICE,
+                    SHARED_ODOMETER,
+                    SHARED_VEHICLES,
+                    SHARED_CATEGORIES,
+                ),
+    )
 } else {
     copy(documents = documents + sharedDocuments(settings))
 }
@@ -125,7 +143,7 @@ suspend fun syncShared(
     if (cloud.isEmpty()) return
     val known = ledger.read(account).toMutableMap()
     val mine = sharedDocuments(settings.current()).associateBy { it.path }
-    for (path in listOf(SHARED_REPORT, SHARED_SERVICE)) {
+    for (path in listOf(SHARED_REPORT, SHARED_SERVICE, SHARED_CATEGORIES)) {
         val json = cloud[path] ?: continue
         val theirs = CloudDocument(path, json).fingerprint
         val sent = known[path]
@@ -189,6 +207,8 @@ private suspend fun take(path: String, json: String, settings: SettingsStore): B
             val book = ExportJson.decodeFromString(ServiceBook.serializer(), json)
             settings.changeServiceBook { book }
         }
+
+        SHARED_CATEGORIES -> settings.setOwnCategories(ownCategoriesOf(json) ?: return false)
     }
     true
 } catch (unreadable: SerializationException) {

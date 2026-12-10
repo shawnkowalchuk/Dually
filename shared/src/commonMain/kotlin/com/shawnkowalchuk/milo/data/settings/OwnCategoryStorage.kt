@@ -22,15 +22,21 @@ private val OwnCategoriesJson = Json { ignoreUnknownKeys = true }
 private data class StoredCategory(val name: String, val business: Boolean)
 
 /** As stored; none where none is, and what cannot be read, or is not a category, is left out. */
-internal fun Preferences.readOwnCategories(): List<OwnCategory> {
-    val stored = this[OWN_CATEGORIES] ?: return emptyList()
+internal fun Preferences.readOwnCategories(): List<OwnCategory> =
+    this[OWN_CATEGORIES]?.let(::ownCategoriesOf).orEmpty()
+
+/**
+ * The categories in [json], as stored here and in the backup's shared document (2026-12-09),
+ * or null if it cannot be read. What is not a category is left out.
+ */
+fun ownCategoriesOf(json: String): List<OwnCategory>? {
     val read =
         try {
-            OwnCategoriesJson.decodeFromString<List<StoredCategory>>(stored)
+            OwnCategoriesJson.decodeFromString<List<StoredCategory>>(json)
         } catch (unreadable: SerializationException) {
-            return emptyList()
+            return null
         } catch (unreadable: IllegalArgumentException) {
-            return emptyList()
+            return null
         }
     return read
         .filter { it.name.isNotBlank() && it.name.length <= MAX_CATEGORY_NAME_LENGTH }
@@ -44,6 +50,10 @@ internal fun Preferences.readOwnCategories(): List<OwnCategory> {
 /** Stores [categories] as one's own, in their order. At most [MAX_OWN_CATEGORIES]. */
 suspend fun SettingsStore.setOwnCategories(categories: List<OwnCategory>) {
     require(categories.size <= MAX_OWN_CATEGORIES) { "At most $MAX_OWN_CATEGORIES categories" }
-    val stored = categories.map { StoredCategory(it.name, it.kind == TripCategory.BUSINESS) }
-    dataStore.edit { it[OWN_CATEGORIES] = OwnCategoriesJson.encodeToString(stored) }
+    dataStore.edit { it[OWN_CATEGORIES] = ownCategoriesJson(categories) }
 }
+
+/** [categories] as one JSON list, in their order. */
+fun ownCategoriesJson(categories: List<OwnCategory>): String = OwnCategoriesJson.encodeToString(
+    categories.map { StoredCategory(it.name, it.kind == TripCategory.BUSINESS) },
+)
