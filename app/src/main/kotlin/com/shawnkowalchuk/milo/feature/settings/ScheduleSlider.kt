@@ -20,20 +20,10 @@ private const val SHORTEST_HOURS_MINUTES = 30
 
 private fun hours(vararg hours: Int): List<Int> = hours.map { it * MINUTES_PER_HOUR }
 
-/** The line the design draws: 4 AM to 10 PM, with five of its hours named under it. */
-val DRAWN_HOURS_SCALE: SpanScale =
-    SpanScale(
-        from = 4 * MINUTES_PER_HOUR,
-        to = 22 * MINUTES_PER_HOUR,
-        step = SLIDER_STEP_MINUTES,
-        minimumSpan = SHORTEST_HOURS_MINUTES,
-        marks = hours(4, 9, 13, 18, 22),
-    )
-
 /**
- * The whole day, midnight to midnight, for hours that reach outside the drawn line. A day's
- * hours may start at 00:00 and end as late as 23:59 (they are set to the minute with the time
- * picker), and the slider has to be able to show whatever is stored.
+ * The slider's line: the whole day, midnight to midnight (since 2026-12-09; it was 4 AM to
+ * 10 PM, Shawn's drawing, unless a day's hours reached outside it). A day's hours may start at
+ * 00:00 and end as late as 23:59, which runs to midnight (`runsToMidnight`).
  */
 val WHOLE_DAY_SCALE: SpanScale =
     SpanScale(
@@ -43,23 +33,6 @@ val WHOLE_DAY_SCALE: SpanScale =
         minimumSpan = SHORTEST_HOURS_MINUTES,
         marks = hours(0, 6, 12, 18, 24),
     )
-
-/**
- * The line for the hours that are on the screen: the drawn one while every one of them lies
- * inside it, and the whole day as soon as one starts before 4 AM or ends after 10 PM. All the
- * sliders of the tile share one line, so that the same time is at the same place in each.
- */
-fun hoursScale(shown: Collection<Span>): SpanScale {
-    val drawn = DRAWN_HOURS_SCALE
-    return if (shown.all {
-            it.start >= drawn.from && it.end <= drawn.to
-        }
-    ) {
-        drawn
-    } else {
-        WHOLE_DAY_SCALE
-    }
-}
 
 /** A time of day as the slider counts it: whole minutes since midnight. */
 fun LocalTime.minuteOfDay(): Int = hour * MINUTES_PER_HOUR + minute

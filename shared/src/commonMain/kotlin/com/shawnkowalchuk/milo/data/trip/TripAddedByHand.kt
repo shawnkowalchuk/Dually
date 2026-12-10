@@ -25,6 +25,8 @@ data class TypedTrip(
     val startAddress: String?,
     val endAddress: String?,
     val category: TripCategory?,
+    /** One's own category pressed with [category] (2026-12-09), or null for plain. */
+    val categoryName: String? = null,
 )
 
 /**
@@ -65,6 +67,7 @@ fun tripAddedByHand(typed: TypedTrip, schedule: WorkSchedule?, zone: ZoneId): Tr
         endAddress = typed.endAddress,
         category = filed.category,
         categorySetByHand = filed.categorySetByHand,
+        categoryName = typed.categoryName.takeIf { typed.category != null },
         ranPastSchedule = filed.ranPastSchedule,
         addedByHand = true,
         startAddressByHand = true,

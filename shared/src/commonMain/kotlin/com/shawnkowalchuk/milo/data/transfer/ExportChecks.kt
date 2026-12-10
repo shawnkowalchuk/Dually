@@ -1,5 +1,6 @@
 package com.shawnkowalchuk.milo.data.transfer
 
+import com.shawnkowalchuk.milo.core.schedule.MAX_CATEGORY_NAME_LENGTH
 import com.shawnkowalchuk.milo.core.schedule.areValidHours
 import com.shawnkowalchuk.milo.core.time.DayOfWeek
 import com.shawnkowalchuk.milo.core.time.LocalDate
@@ -73,6 +74,13 @@ fun ExportedTrip.problem(formatVersion: Int = EXPORT_FORMAT_VERSION): String? = 
 
     category != null && CATEGORY_WORDS.constantFor(category) == null ->
         "its category is \"$category\""
+
+    categoryName != null &&
+        (
+            category == null || categoryName.isBlank() ||
+                categoryName.length > MAX_CATEGORY_NAME_LENGTH
+            ) ->
+        "its own category is \"$categoryName\""
 
     listOf(
         startedAtMs,

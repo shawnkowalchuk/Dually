@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.feature.trips
 
 import com.shawnkowalchuk.milo.R
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.trip.TripStartCause
 import com.shawnkowalchuk.milo.core.trip.TripStatus
@@ -245,9 +246,9 @@ class TripMonthCategoryTest {
         val personal = line(trip("2026-10-10T18:00:00Z", 5_000.0, TripCategory.PERSONAL))
         val unsorted = line(trip("2026-10-10T19:00:00Z", 5_000.0, category = null))
 
-        assertEquals(listOf(TripCategory.PERSONAL), business.markableAs)
-        assertEquals(listOf(TripCategory.BUSINESS), personal.markableAs)
-        assertEquals(TripCategory.entries, unsorted.markableAs)
+        assertEquals(listOf(CategoryChoice(TripCategory.PERSONAL)), business.markableAs)
+        assertEquals(listOf(CategoryChoice(TripCategory.BUSINESS)), personal.markableAs)
+        assertEquals(TripCategory.entries.map { CategoryChoice(it) }, unsorted.markableAs)
     }
 
     @Test

@@ -262,21 +262,31 @@ internal fun SavedAsTile(
                 heading()
             },
         )
-        // One group for a screen reader: "1 of 2", "2 of 2".
+        // One group for a screen reader: "1 of 2", "2 of 2". Since 2026-12-09 one's own
+        // categories follow Business and Personal, each named "Medical · Personal".
         Column(
             modifier = Modifier.selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(spacing.buttonGap),
         ) {
-            ChoiceButton(
-                text = stringResource(R.string.trip_business),
-                selected = state.category == TripCategory.BUSINESS,
-                onSelect = { actions.onCategory(TripCategory.BUSINESS) },
-            )
-            ChoiceButton(
-                text = stringResource(R.string.trip_personal),
-                selected = state.category == TripCategory.PERSONAL,
-                onSelect = { actions.onCategory(TripCategory.PERSONAL) },
-            )
+            state.choices.forEach { choice ->
+                val kind =
+                    stringResource(
+                        if (choice.kind ==
+                            TripCategory.BUSINESS
+                        ) {
+                            R.string.trip_business
+                        } else {
+                            R.string.trip_personal
+                        },
+                    )
+                ChoiceButton(
+                    text =
+                        choice.name?.let { stringResource(R.string.trips_own_total_name, it, kind) }
+                            ?: kind,
+                    selected = state.choice == choice,
+                    onSelect = { actions.onCategory(choice) },
+                )
+            }
         }
     }
 }

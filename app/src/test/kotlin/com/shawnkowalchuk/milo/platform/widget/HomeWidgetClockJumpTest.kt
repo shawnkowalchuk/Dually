@@ -1,5 +1,6 @@
 package com.shawnkowalchuk.milo.platform.widget
 
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.clock.JumpingPhone
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.trip.TripStartCause
@@ -59,7 +60,7 @@ class HomeWidgetClockJumpTest {
         homeWidgetContent(
             TripActivity(),
             trips,
-            centsPerKm = 70,
+            rate = AllowanceRate(),
             nowMs,
             zone,
             Locale.US,

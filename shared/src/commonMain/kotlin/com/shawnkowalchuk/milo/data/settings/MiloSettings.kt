@@ -1,9 +1,10 @@
 package com.shawnkowalchuk.milo.data.settings
 
-import com.shawnkowalchuk.milo.core.allowance.DEFAULT_CENTS_PER_KM
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.odometer.OdometerReading
 import com.shawnkowalchuk.milo.core.review.ReviewsStored
 import com.shawnkowalchuk.milo.core.schedule.DEFAULT_WORK_SCHEDULE
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.service.ServiceBook
 import com.shawnkowalchuk.milo.core.time.LocalDate
@@ -108,9 +109,10 @@ enum class ConfirmedStep(val key: String) {
  * @param reviews what MilO remembers about asking Google Play for its review card: where each
  * of the three moments stands, and when it last went to Google Play for the card (since
  * 2026-10-11; kept in `ReviewStorage.kt`, ADR-009). Not a setting.
- * @param homeWidgetCentsPerKm the rate, in cents a kilometre, at which the widget prices the
- * Business kilometres for reference (since 2026-10-07; kept in `WidgetStorage.kt`). 70¢ until
- * Shawn sets another in Settings.
+ * @param allowanceRate the rate at which the widget, Home, Trips and the car screens price the
+ * Business distance for reference (since 2026-10-07; kept in `WidgetStorage.kt`): 70¢ a
+ * kilometre until another is set in Settings; a rate a mile, and a second rate after a distance
+ * in a year that starts on a day of the driver's choosing, since 2026-12-09.
  * @param distanceUnit the unit every distance is shown in: kilometres until Shawn picks miles
  * (since 2026-10-07; kept in `UnitStorage.kt`). It changes no stored trip.
  * @param look how the screens and the widget look: Dark until Shawn picks Light (since
@@ -182,7 +184,7 @@ data class MiloSettings(
     val drivingOffBuiltIn: BuiltInSound? = null,
     val ownSounds: List<OwnSound> = emptyList(),
     val homeWidgetEnabled: Boolean = true,
-    val homeWidgetCentsPerKm: Int = DEFAULT_CENTS_PER_KM,
+    val allowanceRate: AllowanceRate = AllowanceRate(),
     val firstRunStage: FirstRunStage = FirstRunStage.INTRO,
     val whatsNewSeenVersion: String? = null,
     val greetingsShown: Int? = null,
@@ -204,6 +206,10 @@ data class MiloSettings(
     val reportCompany: String? = null,
     val reportVehicle: String? = null,
     val odometerReadings: List<OdometerReading> = emptyList(),
+    /** The account's vehicles and their joins, as the backup last said (ADR-018). */
+    val knownVehicles: KnownVehicles = KnownVehicles(),
+    /** One's own trip categories, in the order a tap cycles through them (2026-12-09). */
+    val ownCategories: List<OwnCategory> = emptyList(),
     val accountantEmail: String? = null,
     val reportHandOver: ReportHandOver? = null,
     val reminderEnabled: Boolean = true,

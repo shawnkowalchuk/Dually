@@ -3,6 +3,7 @@ package com.shawnkowalchuk.milo.feature.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.data.eventlog.EventCategory
 import com.shawnkowalchuk.milo.data.eventlog.EventLogRepository
@@ -100,7 +101,7 @@ class HomeWidgetViewModelTest {
             HomeWidgetCardState(
                 enabled = true,
                 canAskToAdd = true,
-                centsPerKm = 70,
+                rate = AllowanceRate(),
                 couldNotSave = false,
                 unit = DistanceUnit.KILOMETRES,
             ),
@@ -119,14 +120,14 @@ class HomeWidgetViewModelTest {
 
             assertEquals(DistanceUnit.MILES, viewModel.state.value?.unit)
             // 70 cents a kilometre, as stored. The tile says beside it what that is per mile.
-            assertEquals(70, viewModel.state.value?.centsPerKm)
+            assertEquals(70, viewModel.state.value?.rate?.cents)
 
             // A rate typed while miles are shown is a rate per kilometre, stored as typed.
             viewModel.onSaveRate("0.73")
             runCurrent()
 
-            assertEquals(73, SettingsStore(file).current().homeWidgetCentsPerKm)
-            assertEquals(73, viewModel.state.value?.centsPerKm)
+            assertEquals(73, SettingsStore(file).current().allowanceRate.cents)
+            assertEquals(73, viewModel.state.value?.rate?.cents)
         }
 
     @Test
@@ -164,8 +165,8 @@ class HomeWidgetViewModelTest {
         assertTrue(viewModel.onSaveRate("0.73"))
         runCurrent()
 
-        assertEquals(73, SettingsStore(file).current().homeWidgetCentsPerKm)
-        assertEquals(73, viewModel.state.value?.centsPerKm)
+        assertEquals(73, SettingsStore(file).current().allowanceRate.cents)
+        assertEquals(73, viewModel.state.value?.rate?.cents)
         assertEquals(false, viewModel.state.value?.couldNotSave)
     }
 
@@ -179,7 +180,7 @@ class HomeWidgetViewModelTest {
         assertFalse(viewModel.onSaveRate("seventy"))
         runCurrent()
 
-        assertEquals(70, SettingsStore(file).current().homeWidgetCentsPerKm)
+        assertEquals(70, SettingsStore(file).current().allowanceRate.cents)
         assertEquals(emptyList<String>(), log.entries.map { it.message })
     }
 
@@ -191,10 +192,10 @@ class HomeWidgetViewModelTest {
         assertTrue(viewModel.onSaveRate("0.73"))
         runCurrent()
 
-        assertEquals(70, viewModel.state.value?.centsPerKm)
+        assertEquals(70, viewModel.state.value?.rate?.cents)
         assertEquals(true, viewModel.state.value?.couldNotSave)
         assertEquals(
-            listOf("The Settings screen could not store the widget's rate"),
+            listOf("The Settings screen could not store the rate"),
             log.entries.filter { it.category == EventCategory.ERROR }.map { it.message },
         )
     }
