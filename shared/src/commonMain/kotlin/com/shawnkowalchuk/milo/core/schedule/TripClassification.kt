@@ -1,6 +1,10 @@
 package com.shawnkowalchuk.milo.core.schedule
 
+import com.shawnkowalchuk.milo.core.time.DayOfWeek
+import com.shawnkowalchuk.milo.core.time.LocalTime
 import com.shawnkowalchuk.milo.core.time.ZoneId
+import com.shawnkowalchuk.milo.core.time.compareTimes
+import com.shawnkowalchuk.milo.core.time.timeOf
 
 // Business or Personal, from when a trip started. Pure functions: the same rule sorts a trip
 // when it is finalised and catches up the trips recorded before there was a schedule.
@@ -142,3 +146,46 @@ fun categoryWhileRecorded(
     zone: ZoneId,
 ): TripCategory? =
     chosen ?: schedule?.let { classifyTrip(startedAtMs, endedAtMs = null, it, zone).category }
+
+/**
+ * 23:59, the latest end a day's hours can have. Since 2026-12-09 hours that end then run to
+ * midnight: a trip that starts in the day's last minute is Business too, and with the next day
+ * tracked from 00:00 the hours run on into it, so that a driver who works nights, or all day
+ * every day, has no gap at midnight (a driver's request from the UK, "business mileage 24/7").
+ */
+val LAST_MINUTE: LocalTime = timeOf(23, 59)
+
+/** Whether these hours run to midnight ([LAST_MINUTE]). */
+fun DayHours.runsToMidnight(): Boolean = compareTimes(end, LAST_MINUTE) == 0
+
+/** Whether a trip that starts at [time] on this day is inside its hours. */
+fun DayHours.covers(time: LocalTime): Boolean = tracked &&
+    compareTimes(time, start) >= 0 &&
+    (compareTimes(time, end) < 0 || runsToMidnight())
+
+/**
+ * Where the hours that hold a moment of [day] end: [daysLater] days on, at [end], or at the
+ * first moment of that day when [end] is null.
+ */
+data class HoursEnd(val daysLater: Int, val end: LocalTime?)
+
+private const val DAYS_IN_WEEK = 7
+
+/**
+ * Where the hours of [day] end, following them past midnight into each next day that is
+ * tracked from 00:00 ([runsToMidnight]). A week of hours from 00:00 to 23:59 ends a week on.
+ */
+fun WorkSchedule.hoursEndFrom(day: DayOfWeek): HoursEnd {
+    var hours = on(day)
+    var current = day
+    var later = 0
+    val midnight = timeOf(0, 0)
+    while (hours.runsToMidnight() && later < DAYS_IN_WEEK) {
+        current = DayOfWeek.entries[(current.ordinal + 1) % DAYS_IN_WEEK]
+        later++
+        val next = on(current)
+        if (!next.tracked || compareTimes(next.start, midnight) != 0) return HoursEnd(later, null)
+        hours = next
+    }
+    return HoursEnd(later, hours.end)
+}

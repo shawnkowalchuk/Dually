@@ -2,7 +2,12 @@ package com.shawnkowalchuk.milo.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shawnkowalchuk.milo.core.schedule.MAX_OWN_CATEGORIES
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
+import com.shawnkowalchuk.milo.core.schedule.PLAIN_CATEGORY_NAMES
+import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
+import com.shawnkowalchuk.milo.core.schedule.newCategoryName
 import com.shawnkowalchuk.milo.core.schedule.withEndOn
 import com.shawnkowalchuk.milo.core.schedule.withStartOn
 import com.shawnkowalchuk.milo.core.trip.MAX_ADJUST_STEPS
@@ -18,11 +23,13 @@ import com.shawnkowalchuk.milo.data.settings.REMINDER_DAY_CHOICE
 import com.shawnkowalchuk.milo.data.settings.SettingsStore
 import com.shawnkowalchuk.milo.data.settings.SteppedChoice
 import com.shawnkowalchuk.milo.data.settings.TripSound
+import com.shawnkowalchuk.milo.data.settings.answerJoin
 import com.shawnkowalchuk.milo.data.settings.isEmailAddress
 import com.shawnkowalchuk.milo.data.settings.reportTextOrNull
 import com.shawnkowalchuk.milo.data.settings.setDistanceAdjustSteps
 import com.shawnkowalchuk.milo.data.settings.setDistanceUnit
 import com.shawnkowalchuk.milo.data.settings.setLook
+import com.shawnkowalchuk.milo.data.settings.setOwnCategories
 import com.shawnkowalchuk.milo.data.settings.setParkedLimitSeconds
 import com.shawnkowalchuk.milo.data.settings.setSoundEnabled
 import java.io.IOException
@@ -124,6 +131,21 @@ class SettingsViewModel(
             SettingsUiState.Reading,
         )
 
+    /**
+     * The answer to "Is this the Ford from your iPhone?" (ADR-018): yes joins the two, so the
+     * odometer counts both phones' trips; no is remembered and not asked again.
+     */
+    fun onJoinAnswer(question: JoinQuestion, same: Boolean) = change {
+        settings.answerJoin(question.join.iphone, question.join.android, same)
+        val answer = if (same) "is" else "is not"
+        eventLog.add(
+            clock(),
+            EventCategory.PAIRING,
+            "The iPhone's vehicle ${question.name} $answer the paired vehicle " +
+                question.join.android,
+        )
+    }
+
     fun onGraceStep(longer: Boolean) = change {
         settings.setGracePeriodSeconds(GRACE_PERIOD_CHOICE.step(it.gracePeriodSeconds, longer))
     }
@@ -176,6 +198,32 @@ class SettingsViewModel(
 
     fun onIgnoreOutsideSchedule(ignore: Boolean) = change {
         settings.setIgnoreTripsOutsideSchedule(ignore)
+    }
+
+    /**
+     * Adds one's own trip category (2026-12-09). Checked against the list as shown, and again
+     * against the list as stored when it is written; false, storing nothing, for a name that is
+     * not a new one or a list that is full.
+     */
+    fun onAddCategory(typed: String, business: Boolean): Boolean {
+        val own = (state.value as? SettingsUiState.Ready)?.ownCategories ?: return false
+        val name = newCategoryName(typed, own, PLAIN_CATEGORY_NAMES) ?: return false
+        if (own.size >= MAX_OWN_CATEGORIES) return false
+        val kind = if (business) TripCategory.BUSINESS else TripCategory.PERSONAL
+        change { stored ->
+            val now = stored.ownCategories
+            if (now.size < MAX_OWN_CATEGORIES &&
+                newCategoryName(name, now, PLAIN_CATEGORY_NAMES) != null
+            ) {
+                settings.setOwnCategories(now + OwnCategory(name, kind))
+            }
+        }
+        return true
+    }
+
+    /** Removes one's own category; its trips stay Business or Personal, without its name. */
+    fun onRemoveCategory(name: String) = change { stored ->
+        settings.setOwnCategories(stored.ownCategories.filterNot { it.name == name })
     }
 
     /** Stored first, so that the alert finds the new value when it reads the switch. */

@@ -1,16 +1,22 @@
 package com.shawnkowalchuk.milo.feature.home
 
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.designsystem.text.PlacesText
 import com.shawnkowalchuk.milo.core.designsystem.text.routeText
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
+import com.shawnkowalchuk.milo.core.util.TimeSpan
 import com.shawnkowalchuk.milo.core.util.daySpan
+import com.shawnkowalchuk.milo.core.util.monthSpan
 import com.shawnkowalchuk.milo.data.report.SentReport
 import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.trip.CategoryTotals
 import com.shawnkowalchuk.milo.data.trip.TodayTrips
 import com.shawnkowalchuk.milo.data.trip.Trip
+import com.shawnkowalchuk.milo.data.trip.businessCents
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
+import com.shawnkowalchuk.milo.data.trip.isCounted
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.data.trip.todayTrips
 import com.shawnkowalchuk.milo.platform.address.endPlace
 import com.shawnkowalchuk.milo.platform.address.startPlace
@@ -20,6 +26,7 @@ import com.shawnkowalchuk.milo.platform.reminder.reminderMoment
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 // What Home's tiles make of the stored trips, the sent reports and the settings. Pure
 // functions, so each figure is tested without a phone. Nothing is counted here by a rule of
@@ -37,16 +44,23 @@ private const val PERCENT = 100L
  * @param businessPercent the Business share of all the month's counted kilometres, in whole
  * percent, or null while the month has no kilometres at all: a share of nothing is not a
  * number.
- * @param businessKmTenths the same Business trips in tenths of a kilometre, whichever unit is
- * chosen: what the month's dollars are priced from (since 2026-10-09), because the rate is a
- * rate per kilometre. The widget prices the month from the same figure.
+ * @param pricing the counted Business trips from [pricingFromMs] of the month's start to its
+ * end, which the month's money is priced from ([cents]): with a second rate, the ones before the
+ * month count towards its distance (since 2026-12-09). The widget prices the month the same way.
+ * @param span the month's span of time in [zone].
  */
 internal data class MonthFigures(
     val month: YearMonth,
     val businessTenths: Long,
     val businessPercent: Int?,
-    val businessKmTenths: Long,
-)
+    val pricing: List<Trip> = emptyList(),
+    val span: TimeSpan = TimeSpan(0, 0),
+    val zone: ZoneId = ZoneOffset.UTC,
+) {
+    /** What the month's Business trips are worth at [rate], in cents (pence). */
+    fun cents(rate: AllowanceRate): Long =
+        businessCents(pricing, rate, span.fromMs, span.untilMs, zone)
+}
 
 /**
  * The Business share of [totals] in whole percent, or null if they add up to nothing.
@@ -80,6 +94,8 @@ internal data class HomeTrip(
     val distanceMetres: Double,
     val category: TripCategory?,
     val ranPastSchedule: Boolean,
+    /** One's own category, by name (2026-12-09), or null for plain. */
+    val categoryName: String? = null,
 )
 
 /**
@@ -110,15 +126,19 @@ internal data class HomeTrips(
  * Today's trips are picked out of the month's, so the two tiles are made from one reading and
  * cannot be a trip apart.
  *
- * @param monthTrips every trip that started in the month of [date], whatever its status.
+ * @param read every trip that started from [pricingFromMs] of the month of [date] to the month's
+ * end, whatever its status: the month's, and those before it that its money depends on.
  * @param unit the unit chosen in Settings: every figure is worked out in it.
  */
 internal fun homeTrips(
     date: LocalDate,
     zone: ZoneId,
-    monthTrips: List<Trip>,
+    read: List<Trip>,
     unit: DistanceUnit,
 ): HomeTrips {
+    val monthSpan = monthSpan(YearMonth.from(date), zone)
+    val monthTrips =
+        read.filter { it.startedAtMs >= monthSpan.fromMs && it.startedAtMs < monthSpan.untilMs }
     val day = daySpan(date, zone)
     val startedToday =
         monthTrips.filter { it.startedAtMs >= day.fromMs && it.startedAtMs < day.untilMs }
@@ -139,6 +159,9 @@ internal fun homeTrips(
                         distanceMetres = session.distanceMetres,
                         category = session.category,
                         ranPastSchedule = session.ranPastSchedule,
+                        categoryName = trip.categoryName.takeIf {
+                            trip.category == session.category
+                        },
                     )
                 }
             },
@@ -147,8 +170,10 @@ internal fun homeTrips(
                 month = YearMonth.from(date),
                 businessTenths = totals.business.tenths,
                 businessPercent = businessPercent(totals),
-                businessKmTenths =
-                    categoryTotals(monthTrips, DistanceUnit.KILOMETRES).business.tenths,
+                pricing =
+                    read.filter { it.isCounted && it.category == TripCategory.BUSINESS },
+                span = monthSpan,
+                zone = zone,
             ),
         unit = unit,
     )

@@ -1,5 +1,6 @@
 package com.shawnkowalchuk.milo.feature.settings
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,10 @@ import androidx.compose.ui.res.stringResource
 import com.shawnkowalchuk.milo.R
 import com.shawnkowalchuk.milo.core.allowance.MAX_CENTS_PER_KM
 import com.shawnkowalchuk.milo.core.allowance.MIN_CENTS_PER_KM
-import com.shawnkowalchuk.milo.core.allowance.centsPerMileOf
-import com.shawnkowalchuk.milo.core.allowance.formatCentsPerKm
+import com.shawnkowalchuk.milo.core.allowance.RateYearStart
+import com.shawnkowalchuk.milo.core.allowance.centsIn
+import com.shawnkowalchuk.milo.core.allowance.formatRate
+import com.shawnkowalchuk.milo.core.designsystem.component.DateDialog
 import com.shawnkowalchuk.milo.core.designsystem.component.QuietExpander
 import com.shawnkowalchuk.milo.core.designsystem.component.RowStatus
 import com.shawnkowalchuk.milo.core.designsystem.component.StatusRow
@@ -27,11 +30,18 @@ import com.shawnkowalchuk.milo.core.designsystem.component.TileButton
 import com.shawnkowalchuk.milo.core.designsystem.component.TilePadding
 import com.shawnkowalchuk.milo.core.designsystem.component.TitledSwitchRow
 import com.shawnkowalchuk.milo.core.designsystem.component.ValueButton
+import com.shawnkowalchuk.milo.core.designsystem.text.unitShortRes
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** A rate is at most "5.00"; this leaves room for a dollar sign and spaces around it. */
-private const val MAX_TYPED_LENGTH = 8
+/** The year the rate year's calendar opens on: any year without a 29 February. */
+private const val PICKER_YEAR = 2027
+
+/** A rate is at most "5.00"; this leaves room for a money sign and spaces around it. */
+private const val MAX_TYPED_LENGTH = 9
 
 /** The widget's tile: see [HomeWidgetTileContent]. Nothing is drawn until the settings are read. */
 @Composable
@@ -109,73 +119,180 @@ internal fun HomeWidgetTileContent(
 /**
  * The rate's rows, which stand in the tile "Report for the accountant" since 2026-10-16 (Shawn:
  * "the rate add it under the report for accountant menu"): Home's month tile, the widget and the
- * Android Auto screen price the Business kilometres at it, for reference; the report stays in
- * kilometres, as the note under it says. Its state is still the widget's ViewModel's, which
+ * Android Auto screen price the Business distance at it, for reference; the report stays in
+ * distance, as the note under it says. Its state is still the widget's ViewModel's, which
  * stores it. Nothing is drawn until the settings are read.
+ *
+ * Since 2026-12-09 (a driver in the UK, and Shawn's answers of that day): the rate is typed per
+ * kilometre or per mile, whichever is shown; a switch adds a second rate after a distance in a
+ * year; and the year starts on a day that can be set, 1 January out of the box.
  */
 @Composable
 internal fun RateRows(viewModel: HomeWidgetViewModel) {
     val state by viewModel.state.collectAsState()
     val shown = state ?: return
-    // TODO(debt): the rate's stored name still says "widget" (`home_widget_cents_per_km`);
+    val locale = LocalConfiguration.current.locales[0]
+    val rate = shown.rate
+    val unitShort = stringResource(unitShortRes(rate.unit))
+    // TODO(debt): the first rate's stored name still says "widget" (`home_widget_cents_per_km`);
     //  renaming it would lose it (FINDINGS_LOG, 2026-10-09).
-    RateEntry(shown.centsPerKm, viewModel::onSaveRate)
-    // The rate is per kilometre whatever is shown. With miles, what it comes to per mile is said
-    // beside it, for reading only: nothing is priced at that figure.
-    if (shown.unit == DistanceUnit.MILES) {
-        val locale = LocalConfiguration.current.locales[0]
+    ValueEntry(
+        label = stringResource(R.string.settings_widget_rate),
+        value = stringResource(
+            R.string.settings_widget_rate_value,
+            formatRate(rate.cents, locale),
+            unitShort,
+        ),
+        field = stringResource(rateFieldRes(shown.unit)),
+        refused = rateRefused(locale),
+        placeholder = stringResource(R.string.settings_widget_rate_example),
+        save = stringResource(R.string.settings_widget_rate_save),
+        onSave = viewModel::onSaveRate,
+    )
+    // A rate stored in the other unit is shown in its own, with what it comes to in this one:
+    // a rate typed now is a rate of the unit shown.
+    if (rate.unit != shown.unit) {
         Note(
             stringResource(
-                R.string.settings_widget_rate_per_mile,
-                formatCentsPerKm(shown.centsPerKm, locale),
-                formatCentsPerKm(centsPerMileOf(shown.centsPerKm), locale),
+                when (shown.unit) {
+                    DistanceUnit.MILES -> R.string.settings_widget_rate_per_mile
+                    DistanceUnit.KILOMETRES -> R.string.settings_rate_per_km
+                },
+                formatRate(rate.cents, locale),
+                formatRate(centsIn(rate.cents, rate.unit, shown.unit), locale),
             ),
         )
     }
+    SwitchRow(
+        label = stringResource(R.string.settings_rate_second_switch),
+        checked = rate.second != null,
+        onCheckedChange = viewModel::onSecondRate,
+    )
+    rate.second?.let { second ->
+        ValueEntry(
+            label = stringResource(R.string.settings_rate_second),
+            value = stringResource(
+                R.string.settings_widget_rate_value,
+                formatRate(second.cents, locale),
+                unitShort,
+            ),
+            field = stringResource(rateFieldRes(shown.unit)),
+            refused = rateRefused(locale),
+            placeholder = stringResource(R.string.settings_widget_rate_example),
+            save = stringResource(R.string.settings_widget_rate_save),
+            onSave = viewModel::onSaveSecondRate,
+        )
+        ValueEntry(
+            label = stringResource(R.string.settings_rate_after),
+            value =
+                stringResource(
+                    R.string.settings_rate_after_value,
+                    String.format(locale, "%,d", second.after),
+                    unitShort,
+                ),
+            field = stringResource(R.string.settings_rate_after_field, unitShort),
+            refused = stringResource(R.string.settings_rate_after_refused),
+            placeholder = stringResource(R.string.settings_rate_after_example),
+            save = stringResource(R.string.settings_rate_after_save),
+            onSave = viewModel::onSaveRateAfter,
+            decimal = false,
+        )
+    }
+    YearStartButton(rate.yearStart, locale, viewModel::onYearStart)
     Note(stringResource(R.string.settings_widget_rate_also))
 }
 
+private fun rateFieldRes(unit: DistanceUnit): Int = when (unit) {
+    DistanceUnit.KILOMETRES -> R.string.settings_widget_rate_field
+    DistanceUnit.MILES -> R.string.settings_rate_field_mile
+}
+
+@Composable
+private fun rateRefused(locale: Locale): String = stringResource(
+    R.string.settings_widget_rate_refused,
+    formatRate(MIN_CENTS_PER_KM, locale),
+    formatRate(MAX_CENTS_PER_KM, locale),
+)
+
 /**
- * The widget's rate (Shawn's choice of 2026-10-07: "Settings, starts at 0.70"): a value button
- * with "Rate" over "$0.70/km", as the edit screen draws a date. A press on it opens the field
- * and its two buttons in its place, as the odometer's "Adjust" does; "Save rate" stores what was
- * typed, or says under the field what a rate is.
+ * The day the rate's year starts on: a value button, "Year starts on" over "January 1", that
+ * opens the calendar. The year picked in it does not matter; February 29 is kept as the 28th.
  */
 @Composable
-private fun RateEntry(centsPerKm: Int, onSaveRate: (String) -> Boolean) {
-    val locale = LocalConfiguration.current.locales[0]
+private fun YearStartButton(
+    start: RateYearStart,
+    locale: Locale,
+    onPicked: (month: Int, day: Int) -> Unit,
+) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    // Only the month and the day are kept, so the calendar opens on a fixed year rather than
+    // reading the phone's clock here (only MilO's own clock reads it).
+    val shownDay = LocalDate.of(PICKER_YEAR, start.month, start.day)
+    ValueButton(
+        value = shownDay.format(
+            DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMd"), locale),
+        ),
+        onClick = { picking = true },
+        modifier = Modifier.fillMaxWidth(),
+        label = stringResource(R.string.settings_rate_year_start),
+    )
+    if (picking) {
+        DateDialog(
+            date = shownDay,
+            latest = shownDay.plusYears(YEARS_AHEAD),
+            confirmLabel = stringResource(R.string.action_ok),
+            dismissLabel = stringResource(R.string.action_cancel),
+            onConfirm = {
+                picking = false
+                onPicked(it.monthValue, it.dayOfMonth)
+            },
+            onDismiss = { picking = false },
+        )
+    }
+}
+
+private const val YEARS_AHEAD = 1L
+
+/**
+ * A figure of the rate (Shawn's choice of 2026-10-07: "Settings, starts at 0.70"): a value
+ * button with its name over its value, "Rate" over "$0.70/km", as the edit screen draws a date.
+ * A press on it opens the field and its two buttons in its place, as the odometer's "Adjust"
+ * does; the save button stores what was typed, or says under the field what is wanted.
+ */
+@Composable
+private fun ValueEntry(
+    label: String,
+    value: String,
+    field: String,
+    refused: String,
+    placeholder: String,
+    save: String,
+    onSave: (String) -> Boolean,
+    decimal: Boolean = true,
+) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var typed by rememberSaveable { mutableStateOf("") }
-    var refused by rememberSaveable { mutableStateOf(false) }
+    var wasRefused by rememberSaveable { mutableStateOf(false) }
     if (!editing) {
         ValueButton(
-            value =
-                stringResource(
-                    R.string.settings_widget_rate_value,
-                    formatCentsPerKm(centsPerKm, locale),
-                ),
+            value = value,
             onClick = { editing = true },
             modifier = Modifier.fillMaxWidth(),
-            label = stringResource(R.string.settings_widget_rate),
+            label = label,
         )
     } else {
         TextEntry(
-            label = stringResource(R.string.settings_widget_rate_field),
+            label = field,
             initialText = typed,
             onTextChange = {
                 typed = it
-                refused = false
+                wasRefused = false
             },
             maxLength = MAX_TYPED_LENGTH,
-            decimalNumber = true,
+            decimalNumber = decimal,
             lastField = true,
-            error =
-                stringResource(
-                    R.string.settings_widget_rate_refused,
-                    formatCentsPerKm(MIN_CENTS_PER_KM, locale),
-                    formatCentsPerKm(MAX_CENTS_PER_KM, locale),
-                ).takeIf { refused },
-            placeholder = stringResource(R.string.settings_widget_rate_example),
+            error = refused.takeIf { wasRefused },
+            placeholder = placeholder,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(MiloTheme.spacing.small)) {
             TileButton(
@@ -183,18 +300,18 @@ private fun RateEntry(centsPerKm: Int, onSaveRate: (String) -> Boolean) {
                 onClick = {
                     editing = false
                     typed = ""
-                    refused = false
+                    wasRefused = false
                 },
                 modifier = Modifier.weight(1f),
             )
             TileButton(
-                text = stringResource(R.string.settings_widget_rate_save),
+                text = save,
                 onClick = {
-                    if (onSaveRate(typed)) {
+                    if (onSave(typed)) {
                         editing = false
                         typed = ""
                     } else {
-                        refused = true
+                        wasRefused = true
                     }
                 },
                 modifier = Modifier.weight(1f),

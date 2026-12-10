@@ -23,12 +23,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
-/** The trip notification's distance is refreshed at most this often. */
+/** The trip notification is posted again at most this often, when its title changes. */
 private const val NOTIFICATION_MIN_GAP_MS = 15_000L
 
 /** What the event log calls the once-a-minute reading of the truck. */
@@ -243,7 +242,6 @@ class TripService :
             scope.launch {
                 launch { pollTheTruck() }
                 launch { keepNotificationCurrent() }
-                launch { keepNotificationInTheChosenUnit() }
             }
     }
 
@@ -331,15 +329,17 @@ class TripService :
     }
 
     /**
-     * Keeps the notification's text in step with the trip, at a modest rate. The distance
-     * changes with every fix; conflate() drops all but the newest value while this waits out
-     * the gap, so the notification is posted at most once per gap.
+     * Posts the notification again when what it shows changes: its title (the trip opened, the
+     * truck gone and back) and the moment its running time counts from. Not at every fix: it
+     * shows no distance (since 2026-11-27), because a watch's app showed every post as a new
+     * notification, "Trip in progress 0.4 km", "0.6 km", all the way home. At most once per gap;
+     * conflate() keeps only the newest.
      */
     private suspend fun keepNotificationCurrent() {
         val notifications = container.tripNotifications
         controller.activity
             .mapNotNull { it.trip }
-            .distinctUntilChanged()
+            .distinctUntilChangedBy { it.waitingForTruck to it.startedAtMs }
             .conflate()
             .collect { trip ->
                 // Posted on the main thread and only while recording. Posted from here, it
@@ -351,24 +351,6 @@ class TripService :
                 }
                 delay(NOTIFICATION_MIN_GAP_MS)
             }
-    }
-
-    /**
-     * Writes the notification again at once when the unit of distances is changed in Settings
-     * (since 2026-10-07), so that it does not go on naming the old one until the trip's figures
-     * next change. It only draws: no trip, timer or trigger is touched. The first value is the
-     * unit the notification was already built with, so it is passed over.
-     */
-    private suspend fun keepNotificationInTheChosenUnit() {
-        val notifications = container.tripNotifications
-        container.shownUnit.unit.drop(1).collect {
-            // On the main thread and only while recording, for the reason given above.
-            mainExecutor.execute {
-                if (work == Work.RECORDING) {
-                    notifications.updateTripInProgress(controller.activity.value.trip)
-                }
-            }
-        }
     }
 
     // ---- The end, wanted or not ------------------------------------------------------------------

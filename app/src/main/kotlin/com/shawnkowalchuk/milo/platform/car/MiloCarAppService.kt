@@ -55,8 +55,8 @@ class MiloCarAppService : CarAppService() {
         settings = container.settingsStore.settings,
         shownUnit = container.shownUnit.unit,
         clock = container.clock,
-        chooseCategory = { tripId, category ->
-            container.settingsStore.setRunningTripCategory(tripId, category)
+        chooseCategory = { tripId, category, name ->
+            container.settingsStore.setRunningTripCategory(tripId, category, name)
         },
     )
 

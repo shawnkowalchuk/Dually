@@ -61,9 +61,20 @@ final class TripsModel: ObservableObject {
         await load()
     }
 
+    func mark(_ trip: TripText, as mark: MarkText) async {
+        await run { _ = try await self.core.trips.markAs(tripId: trip.tripId, mark: mark) }
+        await load()
+    }
+
     func correct(_ trip: TripText) async {
         guard let correction = trip.correction else { return }
         await run { _ = try await self.core.trips.correct(tripId: trip.tripId, correction: correction) }
+        await load()
+    }
+
+    /// Brings back the change another phone's later change replaced (ADR-017).
+    func putBack(_ trip: TripText) async {
+        await run { _ = try await self.core.cloud.putBack(tripId: trip.tripId) }
         await load()
     }
 

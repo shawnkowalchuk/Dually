@@ -3,7 +3,8 @@ import SwiftUI
 
 // What can be done with one trip (phase 4c): mark it Business or Personal, give it a label, change
 // its times, places and distance (the edit sheet, 2026-11-13), and delete it (or restore or count
-// it), each through the shared code as on Android.
+// it), and put back a change another phone's replaced (ADR-017), each through the shared code as
+// on Android.
 struct TripSheet: View {
     let trip: TripText
     @ObservedObject var model: TripsModel
@@ -37,19 +38,15 @@ struct TripSheet: View {
                             Text(note).font(Typography.body(14)).foregroundStyle(Palette.amber)
                         }
                     }
-                    if trip.canMarkBusiness || trip.canMarkPersonal {
+                    if !trip.marks.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Saved as \(trip.category ?? "not sorted yet")")
                                 .font(Typography.body(15))
                                 .foregroundStyle(Palette.textSecondary)
-                            if trip.canMarkBusiness {
-                                WideButton(title: "Mark Business", filled: true) {
-                                    Task { await model.mark(trip, business: true); onClose() }
-                                }
-                            }
-                            if trip.canMarkPersonal {
-                                WideButton(title: "Mark Personal", filled: true) {
-                                    Task { await model.mark(trip, business: false); onClose() }
+                            // The next in the cycle, one's own categories included (2026-12-09).
+                            ForEach(trip.marks, id: \.words) { mark in
+                                WideButton(title: mark.words, filled: true) {
+                                    Task { await model.mark(trip, as: mark); onClose() }
                                 }
                             }
                         }
@@ -86,6 +83,11 @@ struct TripSheet: View {
                     if trip.canEdit {
                         WideButton(title: EnglishFormWordsKt.englishFormText(name: "trip_edit_title"), filled: false) {
                             editing = true
+                        }
+                    }
+                    if trip.canPutBack {
+                        WideButton(title: "Put back the change that was replaced", filled: false) {
+                            Task { await model.putBack(trip); onClose() }
                         }
                     }
                     if let words = trip.correctionWords {

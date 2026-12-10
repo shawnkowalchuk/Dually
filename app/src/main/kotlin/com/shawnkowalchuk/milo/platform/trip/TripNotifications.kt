@@ -8,15 +8,15 @@ import android.content.Context
 import android.content.Intent
 import com.shawnkowalchuk.milo.R
 import com.shawnkowalchuk.milo.app.MainActivity
-import com.shawnkowalchuk.milo.core.designsystem.text.distanceRes
-import com.shawnkowalchuk.milo.core.util.DistanceUnit
-import com.shawnkowalchuk.milo.core.util.formatDistance
 
 /** The id of the ongoing trip notification. It is the service's foreground notification. */
 const val TRIP_NOTIFICATION_ID = 1
 
 private const val COULD_NOT_START_NOTIFICATION_ID = 2
 private const val DRIVING_ALERT_NOTIFICATION_ID = 3
+
+/** What [TripNotifications] remembers it showed when it last posted the parked-truck notification. */
+private const val PARKED_SHOWN = "parked"
 
 // Channel ids are stored by Android with the user's choices for the channel. Renaming one
 // creates a new channel and loses those choices.
@@ -43,7 +43,10 @@ private const val DRIVING_ALERT_TAP_REQUEST = 1
  *   sound is played by the service itself and not through this channel, because MIUI is reported
  *   to switch channel sounds off (docs/research/2026-10-03-miui-dev-bluetooth-audio.md). It is
  *   the trip service's own notification, so while the service waits beside a parked truck with
- *   no trip open it says that in its place ([parkedWaiting]), as quietly.
+ *   no trip open it says that in its place ([parkedWaiting]), as quietly. It shows the trip's
+ *   running time, which Android counts up by itself, and no distance (since 2026-11-27): a
+ *   distance had it posted again every 15 seconds, and a watch's app showed each post as a new
+ *   notification. It is posted again only when its title changes.
  * - **Could not start this trip**: high importance. It is the only way MilO can tell Shawn that
  *   a trip is not being recorded, and tapping it starts the trip.
  * - **Driving alert**: high importance. The phone reports driving during the work hours while
@@ -54,12 +57,8 @@ private const val DRIVING_ALERT_TAP_REQUEST = 1
  * the notification silently, and the trip service still runs. [showCouldNotStart] and
  * [showDrivingAlert] report whether the notification can be seen, so the event log can say
  * that it went unseen.
- *
- * @param unit the unit chosen in Settings at this moment, which the trip's distance is written
- * in. Asked each time the notification is built, so the next one built after a change is in
- * the new unit; the trip service builds one at once when the unit changes.
  */
-class TripNotifications(private val context: Context, private val unit: () -> DistanceUnit) {
+class TripNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     init {
@@ -96,13 +95,10 @@ class TripNotifications(private val context: Context, private val unit: () -> Di
     fun tripInProgress(trip: CurrentTrip?): Notification {
         val builder = ongoing(titleFor(trip))
         if (trip != null) {
-            val locale = context.resources.configuration.locales[0]
-            val shownIn = unit()
-            val distance = formatDistance(trip.distanceMetres, shownIn, locale)
             builder
-                .setContentText(context.getString(distanceRes(shownIn), distance))
                 // The system counts the elapsed time up by itself from the trip's start, so the
-                // notification does not have to be posted again every second to show it.
+                // notification does not have to be posted again to show it. No distance: it
+                // would need posting at every change (see the class's notes).
                 // TODO(debt): Android works that time out from the PHONE's clock, and the start
                 //  is on MilO's (ADR-006). A notification posted while the phone's date is set
                 //  ahead reads a day long until it is next posted. See docs/FINDINGS_LOG.md.
@@ -121,11 +117,25 @@ class TripNotifications(private val context: Context, private val unit: () -> Di
         .setContentText(context.getString(R.string.notification_parked_text))
         .build()
 
-    /** The ongoing notification for what the controller shows at this moment. */
+    /**
+     * The ongoing notification for what the controller shows at this moment, which the trip
+     * service posts as it starts.
+     */
     fun ongoingFor(activity: TripActivity): Notification {
         val waiting = activity.trip == null && activity.parked == ParkedTruckWatch.WAITING_TO_MOVE
+        lastShown = if (waiting) PARKED_SHOWN else shownFor(activity.trip)
         return if (waiting) parkedWaiting() else tripInProgress(activity.trip)
     }
+
+    /**
+     * What the ongoing notification says as it was last posted, so that the same is not posted
+     * twice: a watch's app shows each post as a new notification (2026-11-27). Read and written
+     * on the main thread, where the trip service posts it.
+     */
+    private var lastShown: Any? = null
+
+    /** What [tripInProgress] shows for [trip]: its title, and where its running time starts. */
+    private fun shownFor(trip: CurrentTrip?): Any = titleFor(trip) to trip?.startedAtMs
 
     private fun ongoing(titleRes: Int): Notification.Builder = Notification
         .Builder(context, TRIP_CHANNEL_ID)
@@ -140,13 +150,17 @@ class TripNotifications(private val context: Context, private val unit: () -> Di
         // This one is Shawn's sign that the trip started, so it is shown at once.
         .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
 
-    /** Replaces the ongoing notification's content. */
+    /** Replaces the ongoing notification's content, unless it says that already. */
     fun updateTripInProgress(trip: CurrentTrip?) {
+        val shown = shownFor(trip)
+        if (shown == lastShown) return
+        lastShown = shown
         manager.notify(TRIP_NOTIFICATION_ID, tripInProgress(trip))
     }
 
     /** Replaces the ongoing notification's content with [parkedWaiting]. */
     fun showParkedWaiting() {
+        lastShown = PARKED_SHOWN
         manager.notify(TRIP_NOTIFICATION_ID, parkedWaiting())
     }
 

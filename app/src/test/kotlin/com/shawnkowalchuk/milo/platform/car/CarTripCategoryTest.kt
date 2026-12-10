@@ -1,5 +1,6 @@
 package com.shawnkowalchuk.milo.platform.car
 
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.schedule.DEFAULT_WORK_SCHEDULE
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.categoryWhileRecorded
@@ -120,7 +121,7 @@ class CarTripCategoryTest {
     @Test
     fun `the short month name is the language's own`() {
         val figures = businessFigures(
-            BusinessInput(LocalDate.of(2026, 11, 12), edmonton, emptyList(), 70),
+            BusinessInput(LocalDate.of(2026, 11, 12), edmonton, emptyList(), AllowanceRate()),
             Locale.CANADA,
             DistanceUnit.KILOMETRES,
         )

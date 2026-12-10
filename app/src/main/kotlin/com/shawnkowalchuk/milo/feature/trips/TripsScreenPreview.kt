@@ -4,6 +4,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.data.trip.ByHandMark
@@ -37,7 +38,7 @@ private fun TripsPreview() {
                 to = TripPlace.LookingUp,
                 category = TripCategory.BUSINESS,
                 ranPastSchedule = true,
-                markableAs = listOf(TripCategory.PERSONAL),
+                markableAs = listOf(CategoryChoice(TripCategory.PERSONAL)),
                 label = "Site visit",
             ),
             TripLine(
@@ -58,7 +59,7 @@ private fun TripsPreview() {
                 from = shop,
                 to = site,
                 category = TripCategory.PERSONAL,
-                markableAs = listOf(TripCategory.BUSINESS),
+                markableAs = listOf(CategoryChoice(TripCategory.BUSINESS)),
                 mark = ByHandMark.EDITED,
                 editable = true,
             ),
