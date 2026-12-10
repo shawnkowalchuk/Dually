@@ -314,6 +314,7 @@ class DuallyCore private constructor(
                         SentReportRepository(database.sentReportDao(), settings.otherPhonesSent())
                             .currentSent()
                     },
+                    own = { settings.current().ownCategories },
                 )
             val drivingAlert =
                 IosDrivingAlert(

@@ -87,7 +87,7 @@ class MiloMigrationsTest {
     fun `there is one step for every version the database has had`() {
         val current = schemas.listFiles { file -> file.extension == "json" }.orEmpty().size
 
-        assertEquals("One schema file per version, and no gaps", current, 9)
+        assertEquals("One schema file per version, and no gaps", current, 10)
         // In order and without a gap, so a database that is two versions behind is taken
         // through both steps, one after the other.
         assertEquals(
@@ -146,8 +146,10 @@ class MiloMigrationsTest {
         // adds one to that table: the unit a sent report was printed in. The step to version 7
         // adds two to the trips: the vehicle and the label, both of which may be empty. The step
         // to version 8 adds two to the trips: the phone a trip came from and its id there. The
-        // step to version 9 adds one: the versions two phones' changes at once replaced.
-        val columnsAdded = mapOf(1 to 4, 2 to 4, 3 to 7, 4 to 0, 5 to 1, 6 to 2, 7 to 2, 8 to 1)
+        // step to version 9 adds one: the versions two phones' changes at once replaced. The
+        // step to version 10 adds one: one's own category, which may be empty.
+        val columnsAdded =
+            mapOf(1 to 4, 2 to 4, 3 to 7, 4 to 0, 5 to 1, 6 to 2, 7 to 2, 8 to 1, 9 to 1)
         for (step in MILO_MIGRATIONS) {
             val added = statementsOf(step).filter { it.contains(" ADD COLUMN ") }
 
@@ -195,6 +197,14 @@ class MiloMigrationsTest {
         assertEquals(
             listOf("ALTER TABLE trips ADD COLUMN changeHistory TEXT"),
             statementsOf(MIGRATION_8_9),
+        )
+    }
+
+    @Test
+    fun `the step from 9 to 10 adds the trip's own category, empty on every stored trip`() {
+        assertEquals(
+            listOf("ALTER TABLE trips ADD COLUMN categoryName TEXT"),
+            statementsOf(MIGRATION_9_10),
         )
     }
 

@@ -132,7 +132,7 @@ interface TripDao {
             "graceStartedAtMs = NULL, graceDeadlineMs = NULL, " +
             "category = :category, ranPastSchedule = :ranPastSchedule, " +
             "ignoredOutsideSchedule = :ignoredOutsideSchedule, " +
-            "categorySetByHand = :categorySetByHand " +
+            "categorySetByHand = :categorySetByHand, categoryName = :categoryName " +
             "WHERE id = :tripId AND status = :open",
     )
     suspend fun close(
@@ -149,6 +149,7 @@ interface TripDao {
         ignoredOutsideSchedule: Boolean,
         open: TripStatus,
         categorySetByHand: Boolean = false,
+        categoryName: String? = null,
     ): Int
 
     /**
@@ -286,12 +287,17 @@ interface TripDao {
      * changes nothing.
      */
     @Query(
-        "UPDATE trips SET category = :category, categorySetByHand = 1 " +
+        "UPDATE trips SET category = :category, categoryName = :name, categorySetByHand = 1 " +
             "WHERE id = :tripId AND status = :finished " +
-            "AND (category IS NULL OR category != :category) " +
+            "AND (category IS NULL OR category != :category OR categoryName IS NOT :name) " +
             "AND (homePhone IS NULL OR homePhone NOT LIKE 'earlier-backup%')",
     )
-    suspend fun setCategoryByHand(tripId: Long, category: TripCategory, finished: TripStatus): Int
+    suspend fun setCategoryByHand(
+        tripId: Long,
+        category: TripCategory,
+        name: String?,
+        finished: TripStatus,
+    ): Int
 
     /**
      * Writes the figures of a trip with [finished] status that Shawn's own hand may change: its
@@ -310,6 +316,7 @@ interface TripDao {
             "addressAttempts = :addressAttempts, " +
             "addressLastAttemptAtMs = :addressLastAttemptAtMs, " +
             "category = :category, categorySetByHand = :categorySetByHand, " +
+            "categoryName = :categoryName, " +
             "ranPastSchedule = :ranPastSchedule, editedByHand = :editedByHand, " +
             "recordedStartedAtMs = :recordedStartedAtMs, " +
             "recordedEndedAtMs = :recordedEndedAtMs, " +
@@ -330,6 +337,7 @@ interface TripDao {
         addressLastAttemptAtMs: Long?,
         category: TripCategory?,
         categorySetByHand: Boolean,
+        categoryName: String?,
         ranPastSchedule: Boolean,
         editedByHand: Boolean,
         recordedStartedAtMs: Long?,
@@ -374,6 +382,7 @@ interface TripDao {
                 addressLastAttemptAtMs = wanted.addressLastAttemptAtMs,
                 category = wanted.category,
                 categorySetByHand = wanted.categorySetByHand,
+                categoryName = wanted.categoryName,
                 ranPastSchedule = wanted.ranPastSchedule,
                 editedByHand = wanted.editedByHand,
                 recordedStartedAtMs = wanted.recordedStartedAtMs,

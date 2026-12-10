@@ -143,6 +143,27 @@ private struct MonthTotals: View {
     let month: MonthText
 
     var body: some View {
+        VStack(spacing: 12) {
+            kinds
+            // One's own categories' totals (2026-12-09), also counted in Business or Personal.
+            if !month.ownTotals.isEmpty {
+                Tile {
+                    Text("Your categories")
+                        .font(Typography.body(13, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                    ForEach(month.ownTotals, id: \.name) { total in
+                        HStack {
+                            Text(total.name).font(Typography.body(15)).foregroundStyle(Palette.text)
+                            Spacer()
+                            Text(total.figures).font(Typography.body(15)).foregroundStyle(Palette.textSecondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var kinds: some View {
         HStack(spacing: 12) {
             Tile(ground: Palette.accentTile) {
                 Text("Business")

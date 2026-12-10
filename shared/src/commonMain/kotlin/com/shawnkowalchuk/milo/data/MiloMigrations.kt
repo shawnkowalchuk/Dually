@@ -199,6 +199,19 @@ internal val MIGRATION_8_9: Migration =
     }
 
 /**
+ * Version 9 to 10 (2026-12-09): a trip may be in one of the driver's own categories, by name.
+ * Empty on every stored trip, which stays plain Business or Personal.
+ *
+ * The exported `shared/schemas/.../10.json` is the reference.
+ */
+internal val MIGRATION_9_10: Migration =
+    object : Migration(9, 10) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE trips ADD COLUMN categoryName TEXT")
+        }
+    }
+
+/**
  * Every step, in order. `buildMiloDatabase` hands them to Room, which runs them one after the
  * other for a database that is more than one version behind.
  */
@@ -212,4 +225,5 @@ internal val MILO_MIGRATIONS: Array<Migration> =
         MIGRATION_6_7,
         MIGRATION_7_8,
         MIGRATION_8_9,
+        MIGRATION_9_10,
     )

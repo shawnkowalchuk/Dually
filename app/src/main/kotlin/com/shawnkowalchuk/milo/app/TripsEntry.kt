@@ -57,6 +57,12 @@ internal fun TripsEntry(
                                 container.settingsStore.settings
                                     .map<MiloSettings, AllowanceRate?> { it.allowanceRate }
                                     .catch { if (it is IOException) emit(null) else throw it },
+                            own =
+                                container.settingsStore.settings
+                                    .map { it.ownCategories }
+                                    .catch {
+                                        if (it is IOException) emit(emptyList()) else throw it
+                                    },
                             sentReports = container.sentReportRepository.observeSent(),
                             lookUpAddresses = container.tripAddresses::catchUp,
                             clock = container.clock,

@@ -1,5 +1,7 @@
 package com.shawnkowalchuk.milo.data.trip
 
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.trip.TripStatus
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -159,3 +161,40 @@ fun todayTrips(startedToday: List<Trip>): TodayTrips = TodayTrips(
             )
         },
 )
+
+/** One of one's own categories and what its counted trips add up to (2026-12-09). */
+data class OwnCategoryTotal(val choice: CategoryChoice, val tally: Tally)
+
+/**
+ * The counted trips among [trips] that are in one of one's own categories, added up by category:
+ * the categories on [own] first, in their order, then any other name a trip has (one removed,
+ * or made on another phone), by name. A category with no trips is left out. These trips are in
+ * the Business or the Personal total of [categoryTotals] as well: this says what part of them
+ * is which category.
+ */
+fun ownCategoryTotals(
+    trips: List<Trip>,
+    unit: DistanceUnit,
+    own: List<OwnCategory>,
+): List<OwnCategoryTotal> {
+    val named = trips.filter { it.isCounted && it.category != null && it.categoryName != null }
+    val byChoice = named.groupBy { CategoryChoice(it.category!!, it.categoryName) }
+    val listed = own.map { CategoryChoice(it.kind, it.name) }
+    val order = listed + (byChoice.keys - listed.toSet()).sortedBy { it.name }
+    return order.mapNotNull { choice ->
+        byChoice[choice]?.let { inIt ->
+            OwnCategoryTotal(
+                choice,
+                Tally(
+                    inIt.size,
+                    sumOfTenths(
+                        inIt.map {
+                            it.distanceMetres
+                        },
+                        unit,
+                    ),
+                ),
+            )
+        }
+    }
+}

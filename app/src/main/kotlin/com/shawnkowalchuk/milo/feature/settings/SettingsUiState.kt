@@ -1,5 +1,6 @@
 package com.shawnkowalchuk.milo.feature.settings
 
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.weekHours
 import com.shawnkowalchuk.milo.core.schedule.workDaysAgree
 import com.shawnkowalchuk.milo.core.util.AppLook
@@ -159,6 +160,7 @@ sealed interface SettingsUiState {
         val problem: SettingsProblem?,
         val moreVehicles: Int = 0,
         val joinToAsk: JoinQuestion? = null,
+        val ownCategories: List<OwnCategory> = emptyList(),
     ) : SettingsUiState {
         /** One of the two sounds as the settings have it. */
         fun sound(which: TripSound): SoundChoice = sounds.getValue(which)
@@ -233,6 +235,7 @@ fun settingsUiState(
     canRemindLater = REMINDER_DAY_CHOICE.canStepUp(settings.reminderDay),
     problem = problem,
     moreVehicles = settings.moreVehicles.size,
+    ownCategories = settings.ownCategories,
     joinToAsk = settings.joinToAsk()?.let { join ->
         JoinQuestion(
             join,

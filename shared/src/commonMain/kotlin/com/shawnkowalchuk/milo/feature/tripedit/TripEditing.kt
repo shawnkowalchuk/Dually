@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.feature.tripedit
 
 import com.shawnkowalchuk.milo.core.io.IOException
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.time.ZoneId
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -43,7 +44,11 @@ sealed interface SaveResult {
  * the first moment of a process: a form keeps its unit for as long as it is open, so one
  * opened in that moment would stay in kilometres with miles chosen.
  */
-data class FormSettings(val schedule: WorkSchedule, val unit: DistanceUnit)
+data class FormSettings(
+    val schedule: WorkSchedule,
+    val unit: DistanceUnit,
+    val own: List<OwnCategory> = emptyList(),
+)
 
 /**
  * Carries out what the edit screen asks for (save an edit, add a trip, restore the recorded
@@ -76,7 +81,7 @@ class TripEditing(
      * he does not choose for is left unsorted for the catch-up.
      */
     suspend fun formSettings(): FormSettings? = try {
-        settings.current().let { FormSettings(it.schedule, it.distanceUnit) }
+        settings.current().let { FormSettings(it.schedule, it.distanceUnit, it.ownCategories) }
     } catch (unreadable: IOException) {
         val what = "The edit screen could not read the work schedule and the unit"
         eventLog.add(clock(), EventCategory.ERROR, what, unreadable.stackTraceToString())

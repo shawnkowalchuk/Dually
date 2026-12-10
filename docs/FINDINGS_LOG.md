@@ -12,6 +12,17 @@
 
 ---
 
+## 2026-12-09 — `[FEATURE]` Trip categories of one's own, on both phones and both car screens
+
+**What changed.** Settings has a "Trip categories" tile: up to 8 categories, each Business or Personal for good. A trip's category button (Home, Trips, the iPhone's trip sheet, Android Auto, CarPlay) steps through Business, Personal and one's own; the edit screens offer them all. Trips shows each category's total for the month; a Business category's name is printed in the report's purpose. Room goes to version 10 (`trips.categoryName`). Shawn's answers: both phones and the car screens; any category can be Business; a Settings tile.
+
+**Why it is built this way.**
+- **A name on top of the kind, not a third kind.** Every rule that counts, reports, prices and syncs reads Business or Personal; a name beside it changes none of them, and a removed category leaves a plain Business or Personal trip.
+- **The backup writes `categoryName` only when it is set** (`@EncodeDefault(NEVER)`), with no new format version. Phones on 1.0.1 refuse a key they do not know, so a trip *with* a name cannot be read by them: one phone on 1.0.2 and one on 1.0.1 sharing the backup will refuse a file or cloud trip that has a category name, until the older one updates. Every other trip reads as before.
+- **`[DEBT]` The category list is per phone.** It is not in the backup's shared settings, so a second phone does not get it. Trips still carry their names to every phone and show them; on a phone without the list, a press continues from the trip's kind. Syncing the list means a change to the shared settings document and its rules (ADR-017). `// TODO(debt)` not added: the gap is in what is stored, not in one line of code.
+- **The schedule never sets a name.** A re-sort, an edit that changes the kind, and the past-hours notification (Shawn chose not to change it) file plain Business or Personal; only a press or the edit screen's choice sets one.
+- **Not proven on a phone:** unit tests, the Android build and the iPhone simulator build only.
+
 ## 2026-12-09 — `[FEATURE]` Money of the phone's country, a rate a mile, a second rate and a rate year; hours around the clock
 
 **What changed.** A driver in the UK (Dually 0.3.4, Pixel 9 Pro) wrote: £ not $, a rate a mile, 55p for the first 10,000 miles a year then 45p, and Business "24/7" because night trips (10 PM to 4 AM) were saved as Personal. Shawn's answers, for both phones: the sign comes from the phone's country; the rate is typed in the unit shown; an optional second rate after a distance a year; the year starts on 1 January unless the driver picks another day (a tax year such as 6 April); and no 24/7 switch, "the hours slider is enough". So: `AllowanceRate` replaces the bare cents a kilometre everywhere (Settings on both phones, Home, Trips, the widget, Android Auto, the iPhone's widget and CarPlay); `businessCents` prices a span with the rate year's earlier distance; Android's slider is the whole day; and hours that end at 23:59 run to midnight and on into a next day tracked from 00:00. See the encyclopedia, [Home-screen widget](APP_ENCYCLOPEDIA.md#home-screen-widget) and [Schedule and Business/Personal](APP_ENCYCLOPEDIA.md#schedule-and-businesspersonal).

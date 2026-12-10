@@ -3,9 +3,12 @@ package com.shawnkowalchuk.milo.platform.car
 import com.shawnkowalchuk.milo.R
 import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.schedule.categoryWhileRecorded
+import com.shawnkowalchuk.milo.core.schedule.nextChoice
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.daySpan
 import com.shawnkowalchuk.milo.core.util.formatDistance
@@ -212,6 +215,8 @@ data class CarScreenContent(
     val category: TripCategory? = null,
     val switchTo: CategorySwitch? = null,
     val odometer: CarOdometer? = null,
+    /** One's own category the trip will be saved in, by name (2026-12-09), or null. */
+    val categoryName: String? = null,
 )
 
 /**
@@ -220,7 +225,7 @@ data class CarScreenContent(
  * a Personal one. A press stores the choice for the trip being recorded exactly as Home's pill
  * does (`setRunningTripCategory`), so the trip is saved as that when it ends, set by hand.
  */
-data class CategorySwitch(val tripId: Long, val to: TripCategory)
+data class CategorySwitch(val tripId: Long, val to: TripCategory, val name: String? = null)
 
 /**
  * The odometer as the car prints it: the whole number in the phone's language ("102,684") and
@@ -264,9 +269,12 @@ fun carScreenContent(
     unit: DistanceUnit,
     category: TripCategory? = null,
     odometer: CarOdometer? = null,
+    categoryName: String? = null,
+    own: List<OwnCategory> = emptyList(),
 ): CarScreenContent {
     val trip = activity.trip
     val shownCategory = category.takeIf { trip != null }
+    val shownName = categoryName.takeIf { shownCategory != null }
     return CarScreenContent(
         status = carStatus(activity, setupNeedsAttention),
         trip = trip?.let { tripFigures(it, nowMs, locale, unit) },
@@ -280,16 +288,17 @@ fun carScreenContent(
         category = shownCategory,
         switchTo =
             if (trip != null && shownCategory != null) {
-                CategorySwitch(trip.tripId, shownCategory.other())
+                // The next in the cycle, one's own categories included (2026-12-09).
+                nextChoice(CategoryChoice(shownCategory, shownName), own).let {
+                    CategorySwitch(trip.tripId, it.kind, it.name)
+                }
             } else {
                 null
             },
         odometer = odometer?.takeIf { it.unit == unit },
+        categoryName = shownName,
     )
 }
-
-private fun TripCategory.other(): TripCategory =
-    if (this == TripCategory.BUSINESS) TripCategory.PERSONAL else TripCategory.BUSINESS
 
 /**
  * Whether [next] differs from this content only in the running figures of a trip that is open

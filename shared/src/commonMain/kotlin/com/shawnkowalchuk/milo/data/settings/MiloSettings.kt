@@ -4,6 +4,7 @@ import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.odometer.OdometerReading
 import com.shawnkowalchuk.milo.core.review.ReviewsStored
 import com.shawnkowalchuk.milo.core.schedule.DEFAULT_WORK_SCHEDULE
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.service.ServiceBook
 import com.shawnkowalchuk.milo.core.time.LocalDate
@@ -207,6 +208,8 @@ data class MiloSettings(
     val odometerReadings: List<OdometerReading> = emptyList(),
     /** The account's vehicles and their joins, as the backup last said (ADR-018). */
     val knownVehicles: KnownVehicles = KnownVehicles(),
+    /** One's own trip categories, in the order a tap cycles through them (2026-12-09). */
+    val ownCategories: List<OwnCategory> = emptyList(),
     val accountantEmail: String? = null,
     val reportHandOver: ReportHandOver? = null,
     val reminderEnabled: Boolean = true,

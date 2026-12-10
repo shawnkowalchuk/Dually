@@ -61,6 +61,11 @@ final class TripsModel: ObservableObject {
         await load()
     }
 
+    func mark(_ trip: TripText, as mark: MarkText) async {
+        await run { _ = try await self.core.trips.markAs(tripId: trip.tripId, mark: mark) }
+        await load()
+    }
+
     func correct(_ trip: TripText) async {
         guard let correction = trip.correction else { return }
         await run { _ = try await self.core.trips.correct(tripId: trip.tripId, correction: correction) }

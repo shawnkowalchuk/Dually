@@ -12,4 +12,4 @@
 // Android never installs a lower one over a higher one. Build 17 is the first both phones share
 // (Android had used 1 to 16, the iPhone 1 to 11).
 MARKETING_VERSION = 1.0.2
-CURRENT_PROJECT_VERSION = 17
+CURRENT_PROJECT_VERSION = 18

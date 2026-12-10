@@ -198,5 +198,8 @@ internal fun HomeTrip.timesText(format: HomeFormat): String {
 internal fun HomeTrip.timeAndCategory(time: String): String = stringResource(
     R.string.home_time_and_category,
     time,
-    stringResource(categoryWordsRes(category, ranPastSchedule)),
+    // One's own category follows its kind (2026-12-09): "Personal · Medical".
+    stringResource(categoryWordsRes(category, ranPastSchedule)).let { words ->
+        categoryName?.let { stringResource(R.string.trips_note_own_category, words, it) } ?: words
+    },
 )

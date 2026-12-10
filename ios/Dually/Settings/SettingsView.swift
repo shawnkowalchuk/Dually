@@ -49,6 +49,7 @@ struct SettingsView: View {
                 WorkHoursTile(text: text, model: model)
                 DailyCheckTile(text: text, model: model)
                 TripNumbersTile(text: text, model: model)
+                CategoriesTile(text: text, model: model)
                 SoundsTile(core: core)
                 WidgetTile(text: text, model: model)
                 YourDataTile(core: core)
@@ -677,6 +678,74 @@ private struct TripNumbersTile: View {
             Text("If Dually's trips come out shorter or longer than your odometer, adjust them here. It changes the trip being recorded and every later one; a trip that has ended keeps its distance.")
                 .font(Typography.body(13))
                 .foregroundStyle(Palette.textSecondary)
+        }
+    }
+}
+
+/// One's own trip categories (2026-12-09), as Android's "Trip categories" tile: each is
+/// Business or Personal for good; removing one leaves its trips plain Business or Personal.
+private struct CategoriesTile: View {
+    let text: SettingsText
+    @ObservedObject var model: SettingsModel
+    @State private var typed = ""
+    @State private var business = false
+    @State private var refused = false
+
+    var body: some View {
+        Tile {
+            Text("Trip categories")
+                .font(Typography.body(17, weight: .semibold))
+                .foregroundStyle(Palette.text)
+            Text("Add your own categories, such as Medical or Client visits. A trip's Business or Personal button then steps through Business, Personal and yours, in this order. Each has its own total on Trips. A Business category's trips go on the report and in the money, with its name; a Personal one's never do. To change whether a category is Business or Personal, remove it and add it again.")
+                .font(Typography.body(13))
+                .foregroundStyle(Palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(text.ownCategories, id: \.name) { category in
+                HStack {
+                    Text("\(category.name) · \(category.kind)")
+                        .font(Typography.body(15))
+                        .foregroundStyle(Palette.text)
+                    Spacer()
+                    Button("Remove") { Task { await model.removeCategory(category.name) } }
+                        .font(Typography.body(15, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                        .accessibilityLabel("Remove the category \(category.name)")
+                }
+            }
+            if !text.ownCategories.isEmpty {
+                Text("Removing a category leaves its trips Business or Personal, as they were, without its name.")
+                    .font(Typography.body(13))
+                    .foregroundStyle(Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if text.canAddCategory {
+                TextField("Medical", text: $typed)
+                    .font(Typography.body(16))
+                    .padding(12)
+                    .background(Palette.controlFill, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(Palette.text)
+                    .accessibilityLabel("New category")
+                Picker("Its trips are", selection: $business) {
+                    Text("Personal").tag(false)
+                    Text("Business").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if refused {
+                    Text("Type a new name, not Business, Personal or one already on the list. The most letters a name can have: 30.")
+                        .font(Typography.body(14))
+                        .foregroundStyle(Palette.amber)
+                }
+                WideButton(title: "Add category", filled: false) {
+                    Task {
+                        refused = !(await model.addCategory(typed, business: business))
+                        if !refused { typed = "" }
+                    }
+                }
+            } else {
+                Text("That is the most there can be: 8. Remove one to add another.")
+                    .font(Typography.body(13))
+                    .foregroundStyle(Palette.textSecondary)
+            }
         }
     }
 }

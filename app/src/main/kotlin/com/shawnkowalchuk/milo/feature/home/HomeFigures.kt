@@ -94,6 +94,8 @@ internal data class HomeTrip(
     val distanceMetres: Double,
     val category: TripCategory?,
     val ranPastSchedule: Boolean,
+    /** One's own category, by name (2026-12-09), or null for plain. */
+    val categoryName: String? = null,
 )
 
 /**
@@ -157,6 +159,9 @@ internal fun homeTrips(
                         distanceMetres = session.distanceMetres,
                         category = session.category,
                         ranPastSchedule = session.ranPastSchedule,
+                        categoryName = trip.categoryName.takeIf {
+                            trip.category == session.category
+                        },
                     )
                 }
             },

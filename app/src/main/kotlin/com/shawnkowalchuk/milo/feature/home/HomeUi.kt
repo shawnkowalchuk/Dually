@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.feature.home
 
 import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.service.ServiceAlert
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -48,6 +49,7 @@ internal data class HomeUi(
     val runningChoice: RunningTripCategory? = null,
     val schedule: WorkSchedule? = null,
     val serviceAlerts: List<ServiceAlert> = emptyList(),
+    val ownCategories: List<OwnCategory> = emptyList(),
 )
 
 /**
@@ -113,6 +115,7 @@ internal fun homeUi(now: HomeNow, read: HomeRead): HomeUi = HomeUi(
     batterySaverOn = read.batterySaverOn,
     runningChoice = now.stored?.runningTripCategory,
     schedule = now.stored?.schedule,
+    ownCategories = now.stored?.ownCategories.orEmpty(),
     rate = now.stored?.allowanceRate,
     serviceAlerts = read.serviceAlerts,
 )

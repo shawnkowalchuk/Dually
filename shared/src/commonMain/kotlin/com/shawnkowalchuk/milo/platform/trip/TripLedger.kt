@@ -286,7 +286,8 @@ class TripLedger(
         }
         val keptByTripRules = closed.status == TripStatus.FINISHED
         // What Shawn chose on Home while it was recorded, if it was this trip (2026-10-16).
-        val chosen = settingsNow.runningTripCategory?.takeIf { it.tripId == trip.id }?.category
+        val running = settingsNow.runningTripCategory?.takeIf { it.tripId == trip.id }
+        val chosen = running?.category
         val filing =
             fileTrip(
                 trip.startedAtMs,
@@ -297,7 +298,8 @@ class TripLedger(
                 chosen,
             )
         // Stored adjusted (`core/trip/DistanceAdjustment.kt`); kept or discarded on the measured.
-        val changed = trips.closeTrip(trip.id, closed, filing, settingsNow.distanceFactor)
+        val changed =
+            trips.closeTrip(trip.id, closed, filing, settingsNow.distanceFactor, running?.name)
         // A choice is for one trip: taken out once a trip closes, this one's or a stale one.
         if (settingsNow.runningTripCategory != null) forgetRunningTripCategory()
         open = null

@@ -2,6 +2,7 @@ package com.shawnkowalchuk.milo.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.service.ServiceAlert
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -94,7 +95,7 @@ class HomeViewModel(
     private val clock: () -> Long,
     private val zone: () -> ZoneId,
     private val corrections: TripCorrections? = null,
-    private val chooseRunningCategory: suspend (tripId: Long, category: TripCategory) -> Unit =
+    private val chooseRunningCategory: suspend (tripId: Long, choice: CategoryChoice) -> Unit =
         { _, _ -> },
 ) : ViewModel() {
     /** The moment the screen last came to the front, and the day that was. */
@@ -291,10 +292,10 @@ class HomeViewModel(
      * stored, and the trip is saved as it when it ends. A file that cannot be written leaves the
      * card as it was, which is what storage says.
      */
-    fun onRunningCategory(tripId: Long, category: TripCategory) {
+    fun onRunningCategory(tripId: Long, choice: CategoryChoice) {
         viewModelScope.launch {
             try {
-                chooseRunningCategory(tripId, category)
+                chooseRunningCategory(tripId, choice)
             } catch (notStored: IOException) {
                 return@launch
             }
@@ -342,8 +343,8 @@ class HomeViewModel(
      * Marks one of today's trips Business or Personal by hand, from its row (since 2026-10-16),
      * as the Trips screen does: the row and the figures follow storage.
      */
-    fun onMark(tripId: Long, category: TripCategory) {
+    fun onMark(tripId: Long, choice: CategoryChoice) {
         val by = corrections ?: return
-        viewModelScope.launch { by.mark(tripId, category) }
+        viewModelScope.launch { by.mark(tripId, choice.kind, choice.name) }
     }
 }

@@ -36,8 +36,11 @@ import com.shawnkowalchuk.milo.core.designsystem.text.categoryWordsRes
 import com.shawnkowalchuk.milo.core.designsystem.text.distanceSpokenRes
 import com.shawnkowalchuk.milo.core.designsystem.text.unitShortRes
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.categoryWhileRecorded
+import com.shawnkowalchuk.milo.core.schedule.nextChoice
 import com.shawnkowalchuk.milo.core.util.formatDistance
 import com.shawnkowalchuk.milo.core.util.formatTimeOfDay
 import com.shawnkowalchuk.milo.platform.trip.CurrentTrip
@@ -83,7 +86,14 @@ internal fun RecordingTiles(
         },
     )
     ui.odometers?.let { OdometerTile(it, format) }
-    TodayListTile(ui.figures, format, actions.onOpenTrips, recording = true, actions.todayRows)
+    TodayListTile(
+        ui.figures,
+        format,
+        actions.onOpenTrips,
+        recording = true,
+        actions.todayRows,
+        ui.ownCategories,
+    )
 }
 
 /**
@@ -110,7 +120,7 @@ private fun RecordingTile(
     trip: CurrentTrip,
     format: HomeFormat,
     onEnd: () -> Unit,
-    onCategory: (tripId: Long, category: TripCategory) -> Unit,
+    onCategory: (tripId: Long, choice: CategoryChoice) -> Unit,
     onDelete: (tripId: Long) -> Unit,
 ) {
     val spacing = MiloTheme.spacing
@@ -122,11 +132,22 @@ private fun RecordingTile(
         padding = TilePadding.ROOMY,
         gap = spacing.tileGap,
     ) {
-        val chosen = ui.runningChoice?.takeIf { it.tripId == trip.tripId }?.category
-        val category = categoryWhileRecorded(trip.startedAtMs, chosen, ui.schedule, format.zone)
+        val chosen = ui.runningChoice?.takeIf { it.tripId == trip.tripId }
+        val category =
+            categoryWhileRecorded(trip.startedAtMs, chosen?.category, ui.schedule, format.zone)
         PillAndTimes(
-            category = category,
-            onCategory = { other -> onCategory(trip.tripId, other) },
+            // One's own category chosen goes with the category it was chosen with (2026-12-09).
+            category = category?.let {
+                CategoryChoice(
+                    it,
+                    chosen?.name.takeIf { _ ->
+                        chosen?.category ==
+                            it
+                    },
+                )
+            },
+            own = ui.ownCategories,
+            onCategory = { next -> onCategory(trip.tripId, next) },
             since =
                 stringResource(
                     R.string.home_recording_since,
@@ -196,8 +217,9 @@ private fun RecordingTile(
  */
 @Composable
 private fun PillAndTimes(
-    category: TripCategory?,
-    onCategory: (TripCategory) -> Unit,
+    category: CategoryChoice?,
+    own: List<OwnCategory>,
+    onCategory: (CategoryChoice) -> Unit,
     since: String,
     running: String,
 ) {
@@ -206,7 +228,7 @@ private fun PillAndTimes(
         content = {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 Pill(text = stringResource(R.string.home_recording), lit = true)
-                category?.let { CategoryPill(it, onCategory) }
+                category?.let { CategoryPill(it, nextChoice(it, own), onCategory) }
             }
             Text(text = since, style = MiloTheme.textStyles.accentNote)
             Text(text = running, style = MaterialTheme.typography.labelMedium)
@@ -237,29 +259,31 @@ private fun PillAndTimes(
 }
 
 /**
- * Business or Personal, as a pill that is a button: a press makes it the other one. A screen
- * reader is told what the press does.
+ * Business or Personal, or one's own category, as a pill that is a button: a press makes it
+ * [next], the next in the cycle (since 2026-12-09; with none of one's own, the other one). A
+ * screen reader is told what the press does.
  */
 @Composable
-private fun CategoryPill(category: TripCategory, onCategory: (TripCategory) -> Unit) {
-    val other =
-        if (category == TripCategory.BUSINESS) TripCategory.PERSONAL else TripCategory.BUSINESS
+private fun CategoryPill(
+    category: CategoryChoice,
+    next: CategoryChoice,
+    onCategory: (CategoryChoice) -> Unit,
+) {
+    val words =
+        category.name ?: stringResource(categoryWordsRes(category.kind, ranPastSchedule = false))
     PillButton(
-        text = stringResource(categoryWordsRes(category, ranPastSchedule = false)),
-        spokenName =
-            stringResource(
-                R.string.home_recording_category_spoken,
-                stringResource(categoryWordsRes(category, ranPastSchedule = false)),
-            ),
+        text = words,
+        spokenName = stringResource(R.string.home_recording_category_spoken, words),
         pressLabel =
-            stringResource(
-                if (other == TripCategory.BUSINESS) {
-                    R.string.trips_action_mark_business
-                } else {
-                    R.string.trips_action_mark_personal
-                },
-            ),
-        onClick = { onCategory(other) },
+            next.name?.let { stringResource(R.string.trips_action_mark_own, it) }
+                ?: stringResource(
+                    if (next.kind == TripCategory.BUSINESS) {
+                        R.string.trips_action_mark_business
+                    } else {
+                        R.string.trips_action_mark_personal
+                    },
+                ),
+        onClick = { onCategory(next) },
     )
 }
 

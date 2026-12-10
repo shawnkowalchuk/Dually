@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.feature.trips
 
 import com.shawnkowalchuk.milo.R
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.data.report.MonthSubmission
@@ -46,7 +47,7 @@ class TripsWordsTest {
             if (kind ==
                 TripKind.COUNTED
             ) {
-                TripCategory.entries - setOfNotNull(category)
+                (TripCategory.entries - setOfNotNull(category)).map { CategoryChoice(it) }
             } else {
                 emptyList()
             },

@@ -232,6 +232,7 @@ class SettingsStore(val dataStore: DataStore<Preferences>) {
             reportVehicle = preferences[REPORT_VEHICLE],
             odometerReadings = preferences.readOdometerReadings(),
             knownVehicles = preferences.readKnownVehicles(),
+            ownCategories = preferences.readOwnCategories(),
             accountantEmail = preferences[ACCOUNTANT_EMAIL],
             reportHandOver = preferences.readReportHandOver(),
             reminderEnabled = preferences.readReminderEnabled(),

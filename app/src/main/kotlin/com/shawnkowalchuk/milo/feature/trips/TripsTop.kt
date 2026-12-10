@@ -82,6 +82,9 @@ internal fun LazyListScope.monthItems(state: TripsUiState, actions: TripsActions
             second = { half -> AddTripTile(actions.onAdd, half) },
         )
     }
+    summary?.ownTotals?.takeIf { it.isNotEmpty() }?.let { own ->
+        item(key = "own categories") { OwnTotalsTile(own, state.unit) }
+    }
     // The year's months as a graph (since 2026-10-16).
     item(key = "graph") {
         TileButton(
