@@ -12,6 +12,10 @@
 
 ---
 
+## 2026-12-09 — `[CHANGE]` Rules with `shared/categories` published; the functions deployed
+
+Shawn: "yes publish the rules". After #175 was merged, `firestore.rules` from main was published with `npx firebase deploy --only firestore:rules` (compiled and released, 2026-12-09 evening), so a build carrying the shared category list can upload. Shawn's "8" (deploy the functions): `npm ci` in `functions/` and `npx firebase deploy --only functions` from main, with `@googleapis/androidpublisher` 42.3.1 (#166); all four functions (`unlockBackup`, `appleNotifications`, `checkRefunds`, `deleteMyAccount`) updated without error.
+
 ## 2026-12-09 — `[CHANGE]` The trip categories go to every phone; CI retries the download of the build's plugins
 
 **What changed.** Shawn asked to work on the gaps left by the categories. (1) **The `[DEBT]` "the category list is per phone" is paid:** a fourth shared document, `users/{uid}/shared/categories` (`SHARED_CATEGORIES`, `CloudShared.kt`), holds the list as it is stored on the phone; the list uploaded last wins, as for the report details and the service book, and a phone that changed its own since its last upload keeps it. (2) **CI downloads the build's plugins in a step of its own, tried three times 30 seconds apart** (`.github/workflows/ci.yml`): twice today a run failed in 27 s because Maven Central and the Gradle plugin portal both answered "not found" for the Compose compiler plugin they hold, and a re-run passed. (3) **Phones on 1.0.1 and trip names: not changed, left for Shawn.** A 1.0.1 phone does not skip a trip it cannot read: `cloudTripsOf` leaves it out, so the trip goes from that phone's copy of the logbook (never from the phone that recorded it, nor from the cloud) until it updates. Firestore's rules allow one field per document (`json`), so the fix would be the names in a document of their own beside the trips, a change to the trip sync. **Shawn's decision, the same evening: leave it** ("leave the 1.0.1 gap"): the stores update apps by themselves, and the gap closes as each phone does.
