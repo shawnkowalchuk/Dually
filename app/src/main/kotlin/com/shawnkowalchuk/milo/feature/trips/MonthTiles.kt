@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.shawnkowalchuk.milo.R
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
 import com.shawnkowalchuk.milo.core.designsystem.component.FigureSize
 import com.shawnkowalchuk.milo.core.designsystem.component.FigureText
 import com.shawnkowalchuk.milo.core.designsystem.component.MiloIcons
@@ -129,7 +129,7 @@ internal fun MonthTile(
                                 stringResource(
                                     R.string.trips_month_count_dollars,
                                     count,
-                                    formatWholeDollars(businessCents, locale),
+                                    formatWholeMoney(businessCents, locale),
                                 )
                         },
                     style = MiloTheme.textStyles.accentNote,

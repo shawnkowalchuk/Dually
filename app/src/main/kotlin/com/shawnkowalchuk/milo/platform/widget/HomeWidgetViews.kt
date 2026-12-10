@@ -127,6 +127,7 @@ private fun dollarsLine(context: Context, dollars: WidgetDollars?): String = if 
         dollars.yearLabel,
         dollars.year,
         dollars.rate,
+        context.getString(unitShortRes(dollars.rateUnit)),
     )
 }
 

@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import com.shawnkowalchuk.milo.core.allowance.DEFAULT_CENTS_PER_KM
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
 import com.shawnkowalchuk.milo.core.odometer.OdometerFigure
 import com.shawnkowalchuk.milo.core.odometer.OdometerReading
@@ -211,7 +211,7 @@ private fun SettingsPreview(@PreviewParameter(SettingsSamples::class) sample: Se
                         HomeWidgetCardState(
                             enabled = true,
                             canAskToAdd = true,
-                            centsPerKm = DEFAULT_CENTS_PER_KM,
+                            rate = AllowanceRate(),
                             couldNotSave = false,
                             unit = DistanceUnit.KILOMETRES,
                         ),

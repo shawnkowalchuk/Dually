@@ -151,7 +151,7 @@ Every trip here starts with the Start trip button, away from the truck (or befor
 | 11 | Drive a route whose length is known (a few km), with the screen on. Press End trip. | The trip is `FINISHED`. Its distance is within a few per cent of the known length. `raw_points` has a row about every 5 seconds, and the gap query shows no gap much over 5 seconds. Log: `TRIP` "Trip N: finished, … m; ended by MANUAL; … fixes stored, … used". The notification is gone. **Write down the distance against the known one, and the fix counts.** | not run |
 | 12 | Start a trip, switch the screen off, put the phone in a pocket or the mount, and drive for at least 15 minutes. End the trip. | As check 11. The gap query is the point: **HyperOS must not thin out or stop the fixes with the screen off.** Write down the longest gap, and any `LOCATION` line "Location has not been available for 10 s". If there are gaps, note the battery saver setting for Dually. | not run |
 | 13 | Start a trip, walk less than 300 m, press End trip. | The trip is `DISCARDED`, not deleted, with its distance stored. Log: "discarded: … m is under the minimum of 300 m". | not run |
-| 14 | During a trip, watch the notification for a minute while moving. | The distance in the notification follows the home screen, a little behind (it is refreshed at most every 15 seconds). The timer counts up by itself. | not run |
+| 14 | During a trip, watch the notification for a minute while moving, with the watch on (since 2026-11-27). | The notification says "Trip in progress" and its timer counts up by itself; it shows no distance. The watch shows Dually's notification once as the trip starts, and not again while driving. | not run |
 
 ### The trip-start sound
 

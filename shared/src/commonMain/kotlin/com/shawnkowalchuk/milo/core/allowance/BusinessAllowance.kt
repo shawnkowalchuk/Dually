@@ -1,18 +1,17 @@
 package com.shawnkowalchuk.milo.core.allowance
 
-import com.shawnkowalchuk.milo.core.number.BigDecimal
 import com.shawnkowalchuk.milo.core.text.Locale
 import com.shawnkowalchuk.milo.core.text.formatText
-import com.shawnkowalchuk.milo.core.util.DistanceUnit
 
 // What the business kilometres would be worth at a rate per kilometre, for reference only
 // (Shawn's request of 2026-10-07, for the home-screen widget). The report for the accountant
 // stays in kilometres: accounts works the money out (the kickoff's "No money on the report"
 // stands). Pure functions, tested without a phone.
 //
-// One rate for every kilometre, set in Settings: Shawn's choice of the day the widget was built
-// ("lets just use .70 for a blended rate", then "Settings, starts at 0.70"), in place of the
-// CRA's two tiers by year (73¢ for a year's first 5,000 km, 67¢ after, in 2026).
+// One rate set in Settings, 70¢ a kilometre out of the box: Shawn's choice of the day the widget
+// was built ("lets just use .70 for a blended rate", then "Settings, starts at 0.70"). Since
+// 2026-12-09 it can be a rate a mile, with a second rate after a distance in a year
+// (AllowanceRate.kt), and the money is in the currency of the phone's country: "£0.55".
 
 /** The rate out of the box, in cents a kilometre: Shawn's blended 70¢. */
 const val DEFAULT_CENTS_PER_KM = 70
@@ -22,10 +21,6 @@ const val MIN_CENTS_PER_KM = 1
 
 /** The highest rate that can be set, in cents a kilometre: anything more is taken for a typo. */
 const val MAX_CENTS_PER_KM = 500
-
-private const val TENTHS_PER_KM = 10L
-
-private const val HALF_A_CENT_IN_TENTH_CENTS = 5L
 
 private const val CENTS_PER_DOLLAR = 100L
 
@@ -38,21 +33,16 @@ private const val CENT_DIGITS = 2
 private const val MAX_WHOLE_DIGITS = 3
 
 /**
- * What [tenths] tenths of a business kilometre are worth at [centsPerKm], in cents, rounded once.
- */
-fun allowanceCents(tenths: Long, centsPerKm: Int): Long {
-    require(tenths >= 0) { "A distance cannot be negative: $tenths tenths of a km" }
-    return (tenths * centsPerKm + HALF_A_CENT_IN_TENTH_CENTS) / TENTHS_PER_KM
-}
-
-/**
- * The rate Shawn typed, in dollars a kilometre ("0.70", ".7", "$0.73"), in cents; null if it is
- * not one, or is outside [MIN_CENTS_PER_KM] to [MAX_CENTS_PER_KM]. A comma counts as the decimal
+ * A rate as typed, in dollars (pounds, euros) a kilometre or a mile ("0.70", ".7", "$0.73",
+ * "£0.55"), in cents; null if it is not one, or is outside [MIN_CENTS_PER_KM] to [MAX_CENTS_PER_KM]. A comma counts as the decimal
  * mark too: a rate has no thousands to group. A third decimal is refused, not rounded: a rate is
  * in whole cents, and a rounded one would not be the one typed.
  */
 fun parseCentsPerKm(typed: String): Int? {
-    val bare = typed.trim().removePrefix("$").trim().replace(',', '.')
+    val bare = typed.trim().trimStart {
+        it !in '0'..'9' && it != '.' && it != ',' && it != '-'
+    }.trim()
+        .replace(',', '.')
     val whole = bare.substringBefore('.')
     val fraction = bare.substringAfter('.', missingDelimiterValue = "")
     val wellFormed =
@@ -69,22 +59,18 @@ fun parseCentsPerKm(typed: String): Int? {
 }
 
 /**
- * What a rate per kilometre comes to per mile, in whole cents, half a cent upwards: 70¢ a
- * kilometre is 113¢ a mile.
- *
- * **For reading only.** With miles chosen in Settings, the widget's tile says it in a grey line
- * under the rate, so that the rate can be held against a figure in miles. Nothing is ever
- * priced at it: the rate stays a rate per kilometre, as the CRA sets its own, and the dollars
- * are always [allowanceCents] of kilometres, so choosing miles cannot move them by a cent.
+ * The sign of the money of [locale]'s country: "$" in Canada, "£" in the UK, "€" in France. "$"
+ * for a language with no country, or a country whose money has no sign of its own.
  */
-expect fun centsPerMileOf(centsPerKm: Int): Int
+expect fun currencySymbolOf(locale: Locale): String
 
 /**
- * A rate as dollars with two decimals, with the decimal mark of [locale]: "$0.70". The rate per
- * kilometre, and what it comes to per mile ([centsPerMileOf]), are both written with it.
+ * A rate with two decimals, after the sign of the phone's money, with the decimal mark of
+ * [locale]: "$0.70", "£0.55". Rates a kilometre and rates a mile are both written with it.
  */
-expect fun formatCentsPerKm(centsPerKm: Int, locale: Locale): String
+fun formatRate(cents: Int, locale: Locale): String =
+    currencySymbolOf(locale) + formatText(locale, "%.2f", cents / CENTS_PER_DOLLAR.toDouble())
 
-/** Whole dollars with the thousands grouped as [locale] groups them, rounded: "$1,234". */
-fun formatWholeDollars(cents: Long, locale: Locale): String =
-    "$" + formatText(locale, "%,d", (cents + HALF_A_DOLLAR_IN_CENTS) / CENTS_PER_DOLLAR)
+/** Whole money with the thousands grouped as [locale] groups them, rounded: "$1,234", "£1,234". */
+fun formatWholeMoney(cents: Long, locale: Locale): String = currencySymbolOf(locale) +
+    formatText(locale, "%,d", (cents + HALF_A_DOLLAR_IN_CENTS) / CENTS_PER_DOLLAR)

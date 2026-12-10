@@ -130,6 +130,7 @@ class TripRepository(private val dao: TripDao) {
         closed: ClosedTrip,
         filing: TripFiling,
         distanceFactor: Double,
+        categoryName: String? = null,
     ): Boolean = dao.close(
         tripId = tripId,
         closedStatus = if (filing.ignored) TripStatus.DISCARDED else closed.status,
@@ -144,6 +145,8 @@ class TripRepository(private val dao: TripDao) {
         ignoredOutsideSchedule = filing.ignored,
         open = TripStatus.OPEN,
         categorySetByHand = filing.byHand,
+        // One's own category goes only with the category it was chosen with.
+        categoryName = categoryName.takeIf { filing.byHand },
     ) == 1
 
     /**
@@ -243,12 +246,20 @@ class TripRepository(private val dao: TripDao) {
      * marked as set by hand. Whether the choice may be made is decided by the update itself,
      * like [correct]: the trip must be a finished one that does not have [category] already.
      */
-    suspend fun setCategoryByHand(tripId: Long, category: TripCategory): CategoryChangeOutcome {
+    suspend fun setCategoryByHand(
+        tripId: Long,
+        category: TripCategory,
+        name: String? = null,
+    ): CategoryChangeOutcome {
         val before = dao.findById(tripId)
-        val changed = dao.setCategoryByHand(tripId, category, TripStatus.FINISHED) == 1
+        val changed = dao.setCategoryByHand(tripId, category, name, TripStatus.FINISHED) == 1
         val after = dao.findById(tripId)
         return if (changed && after != null) {
-            CategoryChangeOutcome.Done(trip = after, was = before?.category)
+            CategoryChangeOutcome.Done(
+                trip = after,
+                was = before?.category,
+                wasName = before?.categoryName,
+            )
         } else {
             CategoryChangeOutcome.Refused(found = after)
         }

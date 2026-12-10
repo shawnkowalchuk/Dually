@@ -17,6 +17,8 @@ final class TripEditModel: ObservableObject {
     @Published var to = "" { didSet { refresh() } }
     @Published var distance = "" { didSet { refresh() } }
     @Published var chosen: String? { didSet { refresh() } }
+    /// One's own category pressed with `chosen` (2026-12-09); set before `chosen`.
+    var chosenName: String?
     @Published private(set) var kind: KindText?
     @Published private(set) var problems: ProblemsText?
     @Published private(set) var endsOn: String?
@@ -118,7 +120,8 @@ final class TripEditModel: ObservableObject {
             from: from,
             to: to,
             distance: distance,
-            chosenCategory: chosen
+            chosenCategory: chosen,
+            chosenName: chosenName
         )
     }
 
@@ -302,12 +305,13 @@ struct TripEditSheet: View {
     private var kindTile: some View {
         Tile {
             TileTitle(words("trip_edit_saved_as"))
-            HStack(spacing: 8) {
-                KindChoice(title: words("trip_business"), on: model.kind?.category == "BUSINESS") {
-                    model.chosen = "BUSINESS"
-                }
-                KindChoice(title: words("trip_personal"), on: model.kind?.category == "PERSONAL") {
-                    model.chosen = "PERSONAL"
+            // Business and Personal, then one's own categories (2026-12-09), two to a row.
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(model.kind?.choices ?? [], id: \.words) { choice in
+                    KindChoice(title: choice.words, on: choice.on) {
+                        model.chosenName = choice.name
+                        model.chosen = choice.category
+                    }
                 }
             }
             if let note = model.kind?.note {
@@ -358,7 +362,7 @@ private struct KindChoice: View {
                 .font(Typography.body(16, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(on ? Palette.accent : Palette.controlFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .foregroundStyle(on ? Palette.markLetter : Palette.text)
+                .foregroundStyle(on ? Palette.onAccent : Palette.text)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

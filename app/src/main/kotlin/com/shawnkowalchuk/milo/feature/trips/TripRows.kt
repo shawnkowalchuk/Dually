@@ -29,6 +29,7 @@ import com.shawnkowalchuk.milo.core.designsystem.text.distanceRes
 import com.shawnkowalchuk.milo.core.designsystem.text.distanceSpokenRes
 import com.shawnkowalchuk.milo.core.designsystem.text.placesLine
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.formatDistance
@@ -52,6 +53,7 @@ import java.util.Locale
  * @param onMark "Personal" or "Business" was pressed. Made at once: the other button undoes it.
  * @param onEdit "Edit" was pressed: the edit screen is opened for the trip.
  * @param onLabel "Label" was pressed: the trip's label is chosen in a dialog.
+ * @param onPutBack "Put back" was pressed: made at once, and undone by pressing it again.
  */
 internal class TripRowContext(
     val zone: ZoneId,
@@ -60,9 +62,10 @@ internal class TripRowContext(
     val openTripId: Long?,
     val onToggle: (Long) -> Unit,
     val onAsk: (TripLine, TripCorrection) -> Unit,
-    val onMark: (TripLine, TripCategory) -> Unit,
+    val onMark: (TripLine, CategoryChoice) -> Unit,
     val onEdit: (TripLine) -> Unit,
     val onLabel: (TripLine) -> Unit,
+    val onPutBack: (TripLine) -> Unit,
 )
 
 /**
@@ -167,12 +170,13 @@ internal fun TripRow(trip: TripLine, context: TripRowContext, last: Boolean) {
 @Composable
 private fun TripAction.asButton(trip: TripLine, context: TripRowContext): ActionButton =
     ActionButton(
-        label = stringResource(wordsRes()),
+        // One's own category is named as typed (2026-12-09); plain ones in the app's words.
+        label = (this as? TripAction.Mark)?.name ?: stringResource(wordsRes()),
         kind =
             when (this) {
                 TripAction.Edit -> ActionKind.ACCENT
 
-                TripAction.Label, is TripAction.Mark -> ActionKind.PLAIN
+                TripAction.Label, is TripAction.Mark, TripAction.PutBack -> ActionKind.PLAIN
 
                 is TripAction.Correct ->
                     if (correction == TripCorrection.DELETE) {
@@ -185,10 +189,15 @@ private fun TripAction.asButton(trip: TripLine, context: TripRowContext): Action
             when (this) {
                 TripAction.Edit -> ({ context.onEdit(trip) })
                 TripAction.Label -> ({ context.onLabel(trip) })
-                is TripAction.Mark -> ({ context.onMark(trip, category) })
+                is TripAction.Mark -> ({ context.onMark(trip, choice) })
+                TripAction.PutBack -> ({ context.onPutBack(trip) })
                 is TripAction.Correct -> ({ context.onAsk(trip, correction) })
             },
-        spokenName = stringResource(spokenRes()),
+        spokenName =
+            (this as? TripAction.Mark)?.name?.let {
+                stringResource(R.string.trips_action_mark_own, it)
+            }
+                ?: stringResource(spokenRes()),
     )
 
 /**
@@ -212,7 +221,19 @@ internal fun TripLine.distanceText(locale: Locale, unit: DistanceUnit): String? 
 
 /** A trip's notes, in the order [notesRes] gives them. */
 @Composable
-private fun TripLine.notes(): List<String> = notesRes().map { stringResource(it) }
+private fun TripLine.notes(): List<String> {
+    val category = categoryNoteRes()
+    val own = categoryName
+    return notesRes().map { res ->
+        val words = stringResource(res)
+        // One's own category follows its kind (2026-12-09): "Personal · Medical".
+        if (res == category && own != null) {
+            stringResource(R.string.trips_note_own_category, words, own)
+        } else {
+            words
+        }
+    }
+}
 
 /** The parts of a grey line, each after a middle dot: "5:30 – 5:41 PM · Personal". */
 @Composable

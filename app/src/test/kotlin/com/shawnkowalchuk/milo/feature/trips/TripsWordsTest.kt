@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.feature.trips
 
 import com.shawnkowalchuk.milo.R
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.data.report.MonthSubmission
@@ -46,7 +47,7 @@ class TripsWordsTest {
             if (kind ==
                 TripKind.COUNTED
             ) {
-                TripCategory.entries - setOfNotNull(category)
+                (TripCategory.entries - setOfNotNull(category)).map { CategoryChoice(it) }
             } else {
                 emptyList()
             },
@@ -233,6 +234,24 @@ class TripsWordsTest {
             ),
             line(1, category = null).actions(pressed = true),
         )
+    }
+
+    @Test
+    fun `a trip whose change another phone replaced says so and offers Put back`() {
+        val replaced = line(1).copy(canPutBack = true)
+
+        assertEquals(
+            listOf(
+                TripAction.Edit,
+                TripAction.Label,
+                TripAction.Mark(TripCategory.PERSONAL),
+                TripAction.PutBack,
+                TripAction.Correct(TripCorrection.DELETE),
+            ),
+            replaced.actions(pressed = true),
+        )
+        assertTrue(R.string.trips_note_replaced in replaced.notesRes())
+        assertEquals(R.string.trips_button_put_back, TripAction.PutBack.wordsRes())
     }
 
     @Test

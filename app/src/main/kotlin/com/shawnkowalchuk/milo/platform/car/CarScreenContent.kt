@@ -1,19 +1,24 @@
 package com.shawnkowalchuk.milo.platform.car
 
 import com.shawnkowalchuk.milo.R
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.schedule.categoryWhileRecorded
+import com.shawnkowalchuk.milo.core.schedule.nextChoice
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.daySpan
 import com.shawnkowalchuk.milo.core.util.formatDistance
 import com.shawnkowalchuk.milo.core.util.formatMonthName
 import com.shawnkowalchuk.milo.core.util.formatTenths
+import com.shawnkowalchuk.milo.core.util.monthSpan
 import com.shawnkowalchuk.milo.core.util.wholeHoursAndMinutes
 import com.shawnkowalchuk.milo.data.settings.RunningTripCategory
 import com.shawnkowalchuk.milo.data.trip.Trip
+import com.shawnkowalchuk.milo.data.trip.businessCents
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
 import com.shawnkowalchuk.milo.data.trip.todayTrips
 import com.shawnkowalchuk.milo.platform.system.PreflightProblem
@@ -144,36 +149,41 @@ data class BusinessFigures(
  *
  * @param date today, and [zone] the phone's time zone: a trip belongs to the day and the month
  * it started in, as on the Trips screen.
- * @param monthTrips every trip that started in the month of [date], whatever its status.
- * @param centsPerKm the rate set in Settings, or null if the settings could not be read.
+ * @param trips every trip that started from [pricingFromMs] of the month of [date] to the
+ * month's end, whatever its status: the month's, and those its money depends on with a second
+ * rate.
+ * @param rate the rate set in Settings, or null if the settings could not be read.
  */
 class BusinessInput(
     val date: LocalDate,
     val zone: ZoneId,
-    val monthTrips: List<Trip>,
-    val centsPerKm: Int?,
+    val trips: List<Trip>,
+    val rate: AllowanceRate?,
 )
 
 /**
  * The "Business" row's figures. Nothing is counted by a rule of the car's own: today's trips
  * are picked and added up as Home's Today tile does (`todayTrips`, `categoryTotals`), the month
- * as Home's month tile and the report do, and the dollars as the widget does, always from
- * kilometres at the rate per kilometre.
+ * as Home's month tile and the report do, and the money as the widget does (`businessCents`).
  */
 fun businessFigures(input: BusinessInput, locale: Locale, unit: DistanceUnit): BusinessFigures {
     val day = daySpan(input.date, input.zone)
+    val month = monthSpan(YearMonth.from(input.date), input.zone)
+    val monthTrips =
+        input.trips.filter { it.startedAtMs >= month.fromMs && it.startedAtMs < month.untilMs }
     val startedToday =
-        input.monthTrips.filter { it.startedAtMs >= day.fromMs && it.startedAtMs < day.untilMs }
-    val monthInKilometres =
-        categoryTotals(input.monthTrips, DistanceUnit.KILOMETRES).business.tenths
+        monthTrips.filter { it.startedAtMs >= day.fromMs && it.startedAtMs < day.untilMs }
     return BusinessFigures(
         today = formatTenths(todayTrips(startedToday).totals(unit).business.tenths, locale),
         monthName = formatMonthName(YearMonth.from(input.date), locale),
         shortMonthName = input.date.month.getDisplayName(TextStyle.SHORT, locale),
-        month = formatTenths(categoryTotals(input.monthTrips, unit).business.tenths, locale),
+        month = formatTenths(categoryTotals(monthTrips, unit).business.tenths, locale),
         dollars =
-            input.centsPerKm?.let {
-                formatWholeDollars(allowanceCents(monthInKilometres, it), locale)
+            input.rate?.let {
+                formatWholeMoney(
+                    businessCents(input.trips, it, month.fromMs, month.untilMs, input.zone),
+                    locale,
+                )
             },
         unit = unit,
     )
@@ -205,6 +215,8 @@ data class CarScreenContent(
     val category: TripCategory? = null,
     val switchTo: CategorySwitch? = null,
     val odometer: CarOdometer? = null,
+    /** One's own category the trip will be saved in, by name (2026-12-09), or null. */
+    val categoryName: String? = null,
 )
 
 /**
@@ -213,7 +225,7 @@ data class CarScreenContent(
  * a Personal one. A press stores the choice for the trip being recorded exactly as Home's pill
  * does (`setRunningTripCategory`), so the trip is saved as that when it ends, set by hand.
  */
-data class CategorySwitch(val tripId: Long, val to: TripCategory)
+data class CategorySwitch(val tripId: Long, val to: TripCategory, val name: String? = null)
 
 /**
  * The odometer as the car prints it: the whole number in the phone's language ("102,684") and
@@ -257,9 +269,12 @@ fun carScreenContent(
     unit: DistanceUnit,
     category: TripCategory? = null,
     odometer: CarOdometer? = null,
+    categoryName: String? = null,
+    own: List<OwnCategory> = emptyList(),
 ): CarScreenContent {
     val trip = activity.trip
     val shownCategory = category.takeIf { trip != null }
+    val shownName = categoryName.takeIf { shownCategory != null }
     return CarScreenContent(
         status = carStatus(activity, setupNeedsAttention),
         trip = trip?.let { tripFigures(it, nowMs, locale, unit) },
@@ -273,16 +288,17 @@ fun carScreenContent(
         category = shownCategory,
         switchTo =
             if (trip != null && shownCategory != null) {
-                CategorySwitch(trip.tripId, shownCategory.other())
+                // The next in the cycle, one's own categories included (2026-12-09).
+                nextChoice(CategoryChoice(shownCategory, shownName), own).let {
+                    CategorySwitch(trip.tripId, it.kind, it.name)
+                }
             } else {
                 null
             },
         odometer = odometer?.takeIf { it.unit == unit },
+        categoryName = shownName,
     )
 }
-
-private fun TripCategory.other(): TripCategory =
-    if (this == TripCategory.BUSINESS) TripCategory.PERSONAL else TripCategory.BUSINESS
 
 /**
  * Whether [next] differs from this content only in the running figures of a trip that is open

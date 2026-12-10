@@ -1,8 +1,8 @@
 package com.shawnkowalchuk.milo.core.time
 
-import com.shawnkowalchuk.milo.core.allowance.centsPerMileOf
-import com.shawnkowalchuk.milo.core.allowance.formatCentsPerKm
-import com.shawnkowalchuk.milo.core.allowance.formatWholeDollars
+import com.shawnkowalchuk.milo.core.allowance.centsIn
+import com.shawnkowalchuk.milo.core.allowance.formatRate
+import com.shawnkowalchuk.milo.core.allowance.formatWholeMoney
 import com.shawnkowalchuk.milo.core.number.decimalOf
 import com.shawnkowalchuk.milo.core.text.formatText
 import com.shawnkowalchuk.milo.core.text.rootLocale
@@ -72,9 +72,9 @@ class SharedWordsTest {
 
     @Test
     fun `the allowance is worked out and written as before`() {
-        assertEquals(113, centsPerMileOf(70))
-        assertEquals("$0.70", formatCentsPerKm(70, english))
-        assertEquals("$1,235", formatWholeDollars(123_456L, english))
+        assertEquals(113, centsIn(70, DistanceUnit.KILOMETRES, DistanceUnit.MILES))
+        assertEquals("$0.70", formatRate(70, english))
+        assertEquals("$1,235", formatWholeMoney(123_456L, english))
     }
 
     @Test

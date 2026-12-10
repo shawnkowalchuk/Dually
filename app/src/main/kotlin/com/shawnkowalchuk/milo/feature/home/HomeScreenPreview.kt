@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.designsystem.text.PlaceSide
 import com.shawnkowalchuk.milo.core.designsystem.text.PlacesText
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
@@ -87,7 +88,6 @@ private val sampleFigures =
                 YearMonth.of(2026, 10),
                 businessTenths = 2_140,
                 businessPercent = 89,
-                businessKmTenths = 2_140,
             ),
         unit = DistanceUnit.KILOMETRES,
     )
@@ -103,7 +103,7 @@ private val sampleIdle =
         nowMs = MORNING + 400 * MINUTE,
         unit = DistanceUnit.KILOMETRES,
         odometers = listOf(sampleOdometer(tripMetres = null)),
-        centsPerKm = 70,
+        rate = AllowanceRate(),
     )
 
 internal val sampleTrip =

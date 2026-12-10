@@ -1,6 +1,8 @@
 package com.shawnkowalchuk.milo.feature.tripedit
 
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.NOT_FILED
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.schedule.WorkSchedule
 import com.shawnkowalchuk.milo.core.schedule.refileTrip
@@ -48,6 +50,8 @@ data class EditSession(
     val zone: ZoneId,
     val openedAtMs: Long,
     val unit: DistanceUnit,
+    /** One's own categories, which the form offers after Business and Personal (2026-12-09). */
+    val own: List<OwnCategory> = emptyList(),
 ) {
     /** The form as it is when the screen opens: the stored trip's, or the empty one. */
     fun openedForm(): TripForm =
@@ -90,4 +94,20 @@ fun kindShown(form: TripForm, session: EditSession): Pair<TripCategory?, KindSou
         )
     val source = if (filed.category == null) KindSource.NOT_KNOWN else KindSource.BY_SCHEDULE
     return filed.category to source
+}
+
+/**
+ * The choice a save of [form] would store, one's own category included (2026-12-09): the one
+ * pressed; otherwise the stored trip's, while a save keeps its category; otherwise plain.
+ */
+fun choiceShown(form: TripForm, session: EditSession): CategoryChoice? {
+    val category = kindShown(form, session).first ?: return null
+    val stored = session.stored
+    val name =
+        when {
+            form.chosenCategory != null -> form.chosenName
+            stored != null && stored.category == category -> stored.categoryName
+            else -> null
+        }
+    return CategoryChoice(category, name)
 }

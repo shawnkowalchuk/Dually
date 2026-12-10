@@ -2,13 +2,18 @@ package com.shawnkowalchuk.milo.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.allowance.DEFAULT_RATE_AFTER
+import com.shawnkowalchuk.milo.core.allowance.RateYearStart
+import com.shawnkowalchuk.milo.core.allowance.SecondRate
 import com.shawnkowalchuk.milo.core.allowance.parseCentsPerKm
+import com.shawnkowalchuk.milo.core.allowance.parseRateAfter
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.data.eventlog.EventCategory
 import com.shawnkowalchuk.milo.data.eventlog.EventLogRepository
 import com.shawnkowalchuk.milo.data.settings.MiloSettings
 import com.shawnkowalchuk.milo.data.settings.SettingsStore
-import com.shawnkowalchuk.milo.data.settings.setHomeWidgetCentsPerKm
+import com.shawnkowalchuk.milo.data.settings.changeAllowanceRate
 import com.shawnkowalchuk.milo.data.settings.setHomeWidgetEnabled
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -29,15 +34,16 @@ private const val KEEP_WATCHING_MS = 5_000L
  *
  * @param enabled whether the widget is offered (the switch).
  * @param canAskToAdd whether the home screen can be asked to add it with one tap.
- * @param centsPerKm the rate the widget's dollars are priced at, in cents a kilometre.
+ * @param rate the rate the money is priced at (since 2026-12-09 per km or per mile, with a
+ * second rate and the day its year starts).
  * @param couldNotSave true if the last press could not be stored.
- * @param unit the unit distances are shown in. The rate stays a rate per kilometre in either;
- * with miles the tile also says, for reading only, what it comes to per mile.
+ * @param unit the unit distances are shown in. A rate typed now is a rate of it; a rate stored
+ * in the other unit is shown in its own, with what it comes to in this one.
  */
 data class HomeWidgetCardState(
     val enabled: Boolean,
     val canAskToAdd: Boolean,
-    val centsPerKm: Int,
+    val rate: AllowanceRate,
     val couldNotSave: Boolean,
     val unit: DistanceUnit,
 )
@@ -73,7 +79,7 @@ class HomeWidgetViewModel(
                 HomeWidgetCardState(
                     enabled = it.homeWidgetEnabled,
                     canAskToAdd = it.homeWidgetEnabled && homeScreenTakesRequests(),
-                    centsPerKm = it.homeWidgetCentsPerKm,
+                    rate = it.allowanceRate,
                     couldNotSave = failed,
                     unit = it.distanceUnit,
                 )
@@ -95,25 +101,55 @@ class HomeWidgetViewModel(
     }
 
     /**
-     * Stores what Shawn typed as the widget's rate, in dollars a kilometre. The widget follows
-     * the settings and is drawn again at the new rate by itself.
+     * Stores what was typed as the first rate, in money a kilometre or a mile, whichever unit is
+     * shown: the whole rate is then in that unit. Home, the widget and the car screens follow
+     * the settings by themselves.
      *
      * @return false, and nothing is stored, if it is not a rate; the tile then says so under the
      * field. True once it is on its way to storage.
      */
     fun onSaveRate(typed: String): Boolean {
-        val centsPerKm = parseCentsPerKm(typed) ?: return false
+        val cents = parseCentsPerKm(typed) ?: return false
+        changeRate { it.copy(cents = cents) }
+        return true
+    }
+
+    /** Turns the second rate on (the first rate's, after 10,000) or off. */
+    fun onSecondRate(on: Boolean) = changeRate {
+        it.copy(second = if (on) SecondRate(it.cents, DEFAULT_RATE_AFTER) else null)
+    }
+
+    /** Stores what was typed as the second rate; false if it is not a rate. */
+    fun onSaveSecondRate(typed: String): Boolean {
+        val cents = parseCentsPerKm(typed) ?: return false
+        changeRate { rate -> rate.copy(second = rate.second?.copy(cents = cents)) }
+        return true
+    }
+
+    /** Stores what was typed as the distance after which the second rate applies. */
+    fun onSaveRateAfter(typed: String): Boolean {
+        val after = parseRateAfter(typed) ?: return false
+        changeRate { rate -> rate.copy(second = rate.second?.copy(after = after)) }
+        return true
+    }
+
+    /** Stores the day the rate's year starts on. February 29 is stored as February 28. */
+    fun onYearStart(month: Int, day: Int) = changeRate {
+        it.copy(yearStart = RateYearStart(month, if (month == 2 && day == 29) 28 else day))
+    }
+
+    /** Changes the stored rate, in the unit shown, by [change]. */
+    private fun changeRate(change: (AllowanceRate) -> AllowanceRate) {
         viewModelScope.launch {
             try {
-                settings.setHomeWidgetCentsPerKm(centsPerKm)
+                settings.changeAllowanceRate(change)
                 couldNotSave.value = false
             } catch (notStored: IOException) {
                 couldNotSave.value = true
-                val what = "The Settings screen could not store the widget's rate"
+                val what = "The Settings screen could not store the rate"
                 eventLog.add(clock(), EventCategory.ERROR, what, notStored.stackTraceToString())
             }
         }
-        return true
     }
 
     fun onAddToHomeScreen() = askToAdd()

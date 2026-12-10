@@ -99,9 +99,13 @@ fun MiloNavigation(
                                             sources = homeSources(container),
                                             clock = container.clock,
                                             zone = ZoneId::systemDefault,
-                                            chooseRunningCategory = { id, category ->
+                                            chooseRunningCategory = { id, choice ->
                                                 container.settingsStore
-                                                    .setRunningTripCategory(id, category)
+                                                    .setRunningTripCategory(
+                                                        id,
+                                                        choice.kind,
+                                                        choice.name,
+                                                    )
                                             },
                                             corrections =
                                                 TripCorrections(

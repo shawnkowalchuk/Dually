@@ -2,8 +2,10 @@ package com.shawnkowalchuk.milo.feature.tripedit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
+import com.shawnkowalchuk.milo.feature.tripedit.choiceShown
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -121,6 +123,7 @@ class TripEditViewModel(
                 zone = zoneNow,
                 openedAtMs = nowMs,
                 unit = fromSettings?.unit ?: unit.value,
+                own = fromSettings?.own.orEmpty(),
             )
         return Model.Editing(session, session.openedForm())
     }
@@ -146,12 +149,14 @@ class TripEditViewModel(
      * Shawn pressed Business or Personal. A press on the one that is already shown is not a
      * choice: it would mark the trip as set by hand without changing anything he can see.
      */
-    fun onCategory(category: TripCategory) {
+    fun onCategory(choice: CategoryChoice) {
         model.update { now ->
-            if (now !is Model.Editing || kindShown(now.form, now.session).first == category) {
+            if (now !is Model.Editing || choiceShown(now.form, now.session) == choice) {
                 now
             } else {
-                now.copy(form = now.form.copy(chosenCategory = category))
+                now.copy(
+                    form = now.form.copy(chosenCategory = choice.kind, chosenName = choice.name),
+                )
             }
         }
     }

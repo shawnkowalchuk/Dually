@@ -76,6 +76,8 @@ data class TripEdit(
     val startAddress: TypedAddress? = null,
     val endAddress: TypedAddress? = null,
     val category: TripCategory? = null,
+    /** One's own category pressed with [category] (2026-12-09), or null for plain. */
+    val categoryName: String? = null,
 )
 
 /**
@@ -138,6 +140,7 @@ fun editedTrip(stored: Trip, edit: TripEdit, schedule: WorkSchedule?, zone: Zone
         endAddressByHand = stored.endAddressByHand || endAddressChanged,
         category = filed.category,
         categorySetByHand = filed.categorySetByHand,
+        categoryName = nameAfter(stored, edit.categoryName, edit.category, filed),
         ranPastSchedule = filed.ranPastSchedule,
         editedByHand = stored.editedByHand || nowEdited,
         recordedStartedAtMs = stored.recordedStartedAtMs.orIf(nowEdited) { stored.startedAtMs },
@@ -145,6 +148,21 @@ fun editedTrip(stored: Trip, edit: TripEdit, schedule: WorkSchedule?, zone: Zone
         recordedDistanceMetres =
             stored.recordedDistanceMetres.orIf(nowEdited) { stored.distanceMetres },
     )
+}
+
+/**
+ * One's own category after a save: the one pressed with a category; otherwise the stored one
+ * while the trip keeps its category, and none once the schedule has made it the other.
+ */
+private fun nameAfter(
+    stored: Trip,
+    pressed: String?,
+    chosen: TripCategory?,
+    filed: TripFiled,
+): String? = when {
+    chosen != null -> pressed
+    filed.category == stored.category -> stored.categoryName
+    else -> null
 }
 
 /** This value if there is one. Otherwise, and only if [keep] is true, [recorded]. */
@@ -194,6 +212,7 @@ fun restoredTrip(stored: Trip, schedule: WorkSchedule?, zone: ZoneId): Trip? {
         addressLastAttemptAtMs = stored.addressLastAttemptAtMs.takeUnless { lookedUpAgain },
         category = filed.category,
         categorySetByHand = filed.categorySetByHand,
+        categoryName = nameAfter(stored, null, null, filed),
         ranPastSchedule = filed.ranPastSchedule,
         editedByHand = false,
     )

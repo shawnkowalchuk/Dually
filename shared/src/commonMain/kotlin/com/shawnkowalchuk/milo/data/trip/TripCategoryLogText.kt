@@ -20,6 +20,10 @@ internal fun TripCategory?.inWords(): String = when (this) {
     null -> "not sorted"
 }
 
+/** A category as the log names it, with one's own category's name: "Personal (Medical)". */
+internal fun TripCategory?.inWords(name: String?): String =
+    if (name == null) inWords() else "${inWords()} ($name)"
+
 /**
  * What the schedule made of a trip and what it went by: "Business: it started on a Mon at
  * 08:14:05; that day's hours are 08:00 to 16:30 (America/Edmonton)".
