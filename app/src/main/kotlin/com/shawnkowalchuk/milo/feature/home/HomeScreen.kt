@@ -35,6 +35,7 @@ import com.shawnkowalchuk.milo.core.designsystem.component.StatusRow
 import com.shawnkowalchuk.milo.core.designsystem.component.TileColumn
 import com.shawnkowalchuk.milo.core.designsystem.component.rememberTwentyFourHourClock
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.platform.system.PreflightProblem
@@ -60,7 +61,7 @@ internal class HomeActions(
     val onStart: () -> Unit,
     val onEnd: () -> Unit,
     val todayRows: TodayRowActions = TodayRowActions(onMark = { _, _ -> }, onEdit = {}),
-    val onRunningCategory: (tripId: Long, category: TripCategory) -> Unit = { _, _ -> },
+    val onRunningCategory: (tripId: Long, choice: CategoryChoice) -> Unit = { _, _ -> },
     val onServiceDone: (itemId: Long) -> Unit = {},
     val onDeleteRunning: (tripId: Long) -> Unit = {},
 )

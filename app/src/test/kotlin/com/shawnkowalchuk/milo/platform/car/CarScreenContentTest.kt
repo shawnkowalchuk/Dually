@@ -1,6 +1,7 @@
 package com.shawnkowalchuk.milo.platform.car
 
 import com.shawnkowalchuk.milo.R
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.trip.TripStartCause
 import com.shawnkowalchuk.milo.core.trip.TripStatus
@@ -283,9 +284,9 @@ class CarScreenContentTest {
     private fun figures(
         monthTrips: List<Trip>,
         unit: DistanceUnit = DistanceUnit.KILOMETRES,
-        centsPerKm: Int? = 70,
+        rate: AllowanceRate? = AllowanceRate(),
     ) = businessFigures(
-        BusinessInput(october6, denver, monthTrips, centsPerKm),
+        BusinessInput(october6, denver, monthTrips, rate),
         Locale.CANADA,
         unit,
     )
@@ -314,7 +315,7 @@ class CarScreenContentTest {
         assertEquals("$11", figures(october()).dollars)
         assertEquals("$0", figures(emptyList()).dollars)
         // Until the rate has been read there are none, and the distances stand without them.
-        val withoutRate = figures(october(), centsPerKm = null)
+        val withoutRate = figures(october(), rate = null)
         assertNull(withoutRate.dollars)
         assertEquals("15.6", withoutRate.month)
     }

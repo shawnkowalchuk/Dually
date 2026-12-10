@@ -2,7 +2,9 @@ package com.shawnkowalchuk.milo.feature.trips
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.shawnkowalchuk.milo.core.allowance.allowanceCents
+import com.shawnkowalchuk.milo.core.allowance.AllowanceRate
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
+import com.shawnkowalchuk.milo.core.schedule.OwnCategory
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
 import com.shawnkowalchuk.milo.core.util.localDateOf
@@ -17,7 +19,9 @@ import com.shawnkowalchuk.milo.data.trip.Trip
 import com.shawnkowalchuk.milo.data.trip.TripCorrection
 import com.shawnkowalchuk.milo.data.trip.TripCorrections
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.businessCents
 import com.shawnkowalchuk.milo.data.trip.categoryTotals
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.platform.address.OpenTripStart
 import com.shawnkowalchuk.milo.platform.trip.TripActivity
 import java.time.LocalDate
@@ -102,6 +106,8 @@ data class TripsUiState(
  * becomes a finished one again; a plain function, like the ones for navigation.
  * @param clock and [zone] are read again each time the screen comes to the front: the phone can
  * cross midnight, the end of a month or a time zone while MilO is open.
+ * @param putBack brings back a trip's change that another phone's replaced (the online backup's,
+ * ADR-017); false if it could not be.
  */
 class TripsViewModel(
     private val trips: TripRepository,
@@ -110,10 +116,12 @@ class TripsViewModel(
     openTripStart: StateFlow<OpenTripStart?>,
     sentReports: Flow<List<SentReport>>,
     unit: StateFlow<DistanceUnit>,
-    centsPerKm: Flow<Int?> = flowOf(null),
+    rate: Flow<AllowanceRate?> = flowOf(null),
+    own: Flow<List<OwnCategory>> = flowOf(emptyList()),
     private val lookUpAddresses: (reason: String) -> Unit,
     private val clock: () -> Long,
     private val zone: () -> ZoneId,
+    private val putBack: suspend (tripId: Long) -> Boolean = { false },
 ) : ViewModel() {
     /** What Shawn has chosen, and the month, day and zone it is measured against. */
     private data class Choice(
@@ -136,7 +144,9 @@ class TripsViewModel(
         val zone: ZoneId,
         val trips: List<Trip>,
         val unit: DistanceUnit,
-        val centsPerKm: Int? = null,
+        val rate: AllowanceRate? = null,
+        val before: List<Trip> = emptyList(),
+        val own: List<OwnCategory> = emptyList(),
     )
 
     private val choice = MutableStateFlow(openingChoice())
@@ -154,8 +164,14 @@ class TripsViewModel(
                 combine(
                     trips.observeTripsStartedBetween(span.fromMs, span.untilMs),
                     unit,
-                    centsPerKm,
-                ) { read, shownIn, rate -> MonthTrips(month, zone, read, shownIn, rate) }
+                    rate,
+                    // The trips before the month in its rate year count towards a second rate's
+                    // distance (BusinessMoney.kt).
+                    trips.observeTripsStartedBetween(pricingFromMs(span.fromMs, zone), span.fromMs),
+                    own,
+                ) { read, shownIn, rate, before, ownNow ->
+                    MonthTrips(month, zone, read, shownIn, rate, before, ownNow)
+                }
             }
 
     val state: StateFlow<TripsUiState> =
@@ -168,6 +184,7 @@ class TripsViewModel(
             ->
             // Right after a step the trips in hand are still the previous month's. They are
             // not shown under the new month's name: the screen says it is reading.
+            val submission = monthSubmission(chosen.shown, sent)
             val summary =
                 if (read.month == chosen.shown && read.zone == chosen.zone) {
                     monthSummary(
@@ -178,11 +195,13 @@ class TripsViewModel(
                         liveDistanceMetres = activity.trip?.distanceMetres,
                         liveStart = start,
                         unit = read.unit,
+                        // Locked once sent, on every phone (ADR-017, 2026-11-14).
+                        locked = submission != null,
+                        own = read.own,
                     )
                 } else {
                     null
                 }
-            val submission = monthSubmission(chosen.shown, sent)
             // The month's Business trips are the report's own, so they can be held against
             // what the newest report listed, in the unit that report was printed in.
             val changed =
@@ -191,12 +210,16 @@ class TripsViewModel(
                         categoryTotals(read.trips, sentIn).business.tenths
                     }
                 }
-            // Priced as Home prices the month (since 2026-10-16): Business kilometres at the rate.
+            // Priced as Home prices the month (since 2026-10-16): Business distance at the rate.
             val cents =
-                read.centsPerKm?.takeIf { summary != null }?.let { rate ->
-                    allowanceCents(
-                        categoryTotals(read.trips, DistanceUnit.KILOMETRES).business.tenths,
+                read.rate?.takeIf { summary != null }?.let { rate ->
+                    val span = monthSpan(read.month, read.zone)
+                    businessCents(
+                        read.before + read.trips,
                         rate,
+                        span.fromMs,
+                        span.untilMs,
+                        read.zone,
                     )
                 }
             chosen.toUiState(summary, submission, changed, read.unit).copy(businessCents = cents)
@@ -256,9 +279,20 @@ class TripsViewModel(
      * Marks a finished trip as Business or as Personal by Shawn's own choice. The row, the
      * day's heading and the month's totals follow storage.
      */
-    fun onMark(tripId: Long, category: TripCategory) {
+    fun onMark(tripId: Long, marked: CategoryChoice) {
         viewModelScope.launch {
-            val made = corrections.mark(tripId, category)
+            val made = corrections.mark(tripId, marked.kind, marked.name)
+            choice.update { it.copy(changeFailed = !made) }
+        }
+    }
+
+    /**
+     * Brings back the change of a trip that another phone's later change replaced (ADR-017).
+     * The version it had goes into the history, so a second press undoes the first.
+     */
+    fun onPutBack(tripId: Long) {
+        viewModelScope.launch {
+            val made = putBack(tripId)
             choice.update { it.copy(changeFailed = !made) }
         }
     }

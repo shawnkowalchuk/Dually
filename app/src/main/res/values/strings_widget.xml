@@ -8,11 +8,12 @@
     <string name="widget_label">Dually trip</string>
     <string name="widget_description">The trip in progress, Start and End, and business kilometres in dollars</string>
     <!--
-        The arguments: the month, short (Oct), its business kilometres at the rate set in
-        Settings in whole dollars ($412), the year (2026), the year's ($3,980), and the rate in
-        dollars a kilometre ($0.70). The rate is passed as text, already written to the cent.
+        The arguments: the month, short (Oct), its business distance at the rate set in
+        Settings in whole money of the phone's country ($412, £412), the rate's year (2026, or
+        2026–27 for a year that starts after 1 January), the year's ($3,980), the first rate
+        ($0.70), already written to the cent, and the unit it is a rate of (km, mi).
     -->
-    <string name="widget_dollars">%1$s %2$s · %3$s %4$s at %5$s/km</string>
+    <string name="widget_dollars">%1$s %2$s · %3$s %4$s at %5$s/%6$s</string>
     <string name="widget_dollars_unknown">Business dollars: not available</string>
     <string name="widget_switched_off">Dually\'s widget is switched off. Turn it on in Dually, Settings.</string>
 
@@ -21,20 +22,37 @@
     <string name="settings_widget_line">The trip, Start and End, and business kilometres in dollars</string>
     <!-- The rate the widget's dollars are priced at, and its value, such as $0.70/km. -->
     <string name="settings_widget_rate">Rate</string>
-    <string name="settings_widget_rate_value">%1$s/km</string>
+    <!-- The rate and the unit it is a rate of: $0.70/km, £0.55/mi. -->
+    <string name="settings_widget_rate_value">%1$s/%2$s</string>
     <!-- Under the rate: it is not the widget's alone (since 2026-10-09). -->
-    <string name="settings_widget_rate_also">Home, the widget and the Android Auto screen show your Business kilometres in dollars at this rate, for reference. The report itself stays in kilometres.</string>
-    <string name="settings_widget_rate_field">Dollars a kilometre</string>
+    <string name="settings_widget_rate_also">Home, the widget and the Android Auto screen show your Business distance in money at this rate, for reference, in the money of your phone\'s country. The report itself stays in distance.</string>
+    <string name="settings_widget_rate_field">Rate a kilometre</string>
+    <string name="settings_rate_field_mile">Rate a mile</string>
+    <!-- A rate stored per mile while kilometres are shown, for reading only: $0.55 per mile is $0.34 per km. -->
+    <string name="settings_rate_per_km">%1$s per mile is %2$s per km</string>
+    <!-- Since 2026-12-09: a second rate after a distance in a year, as the UK's 45p after 10,000 miles. -->
+    <string name="settings_rate_second_switch">A lower rate after a distance each year</string>
+    <string name="settings_rate_second">Then</string>
+    <string name="settings_rate_after">After</string>
+    <!-- The distance and its unit: 10,000 mi a year. -->
+    <string name="settings_rate_after_value">%1$s %2$s a year</string>
+    <!-- The unit, short: km, mi. -->
+    <string name="settings_rate_after_field">Business %1$s a year at the first rate</string>
+    <string name="settings_rate_after_example">10000</string>
+    <string name="settings_rate_after_refused">Type a whole distance, such as 10000: from 1 to 1,000,000.</string>
+    <string name="settings_rate_after_save">Save distance</string>
+    <!-- The day the rate's year starts on, every year: January 1 unless changed (the UK's tax year starts on April 6). -->
+    <string name="settings_rate_year_start">Year starts on</string>
     <!--
-        Under the rate while Miles is chosen in Settings, for reading only: the rate stays a
-        rate per kilometre, and this says what it comes to per mile. $0.70 per km is $1.13 per
+        Under a rate stored per kilometre while Miles is chosen in Settings, for reading only:
+        what it comes to per mile. A rate typed now is a rate a mile. $0.70 per km is $1.13 per
         mile.
     -->
     <string name="settings_widget_rate_per_mile">%1$s per km is %2$s per mile</string>
     <!-- The grey example inside the empty field. -->
     <string name="settings_widget_rate_example">0.70</string>
     <!-- The arguments: the lowest and the highest rate that can be set, $0.01 and $5.00. -->
-    <string name="settings_widget_rate_refused">Type the dollars a kilometre, such as 0.70: from %1$s to %2$s.</string>
+    <string name="settings_widget_rate_refused">Type the rate, such as 0.70: from %1$s to %2$s.</string>
     <string name="settings_widget_rate_save">Save rate</string>
     <string name="settings_widget_add">Add to home screen</string>
     <string name="settings_widget_how">To add it yourself: touch and hold an empty spot on the home screen, then Widgets, then Dually.</string>

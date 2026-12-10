@@ -38,6 +38,7 @@ import com.shawnkowalchuk.milo.core.designsystem.component.Tile
 import com.shawnkowalchuk.milo.core.designsystem.component.TileColumn
 import com.shawnkowalchuk.milo.core.designsystem.component.TilePair
 import com.shawnkowalchuk.milo.core.designsystem.theme.MiloTheme
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import java.time.LocalDate
 
@@ -54,7 +55,7 @@ internal class TripEditActions(
     val onFrom: (String) -> Unit,
     val onTo: (String) -> Unit,
     val onKilometres: (String) -> Unit,
-    val onCategory: (TripCategory) -> Unit,
+    val onCategory: (CategoryChoice) -> Unit,
     val onSave: () -> Unit,
     val onRestore: () -> Unit,
     val onDelete: () -> Unit = {},

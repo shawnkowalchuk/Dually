@@ -2,6 +2,7 @@ package com.shawnkowalchuk.milo.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shawnkowalchuk.milo.core.schedule.CategoryChoice
 import com.shawnkowalchuk.milo.core.schedule.TripCategory
 import com.shawnkowalchuk.milo.core.service.ServiceAlert
 import com.shawnkowalchuk.milo.core.util.DistanceUnit
@@ -13,6 +14,7 @@ import com.shawnkowalchuk.milo.data.trip.ON_HOME
 import com.shawnkowalchuk.milo.data.trip.TripCorrection
 import com.shawnkowalchuk.milo.data.trip.TripCorrections
 import com.shawnkowalchuk.milo.data.trip.TripRepository
+import com.shawnkowalchuk.milo.data.trip.pricingFromMs
 import com.shawnkowalchuk.milo.data.trip.serviceAlertsOf
 import com.shawnkowalchuk.milo.platform.reminder.monthToRemindOf
 import com.shawnkowalchuk.milo.platform.system.SetupChecklist
@@ -93,7 +95,7 @@ class HomeViewModel(
     private val clock: () -> Long,
     private val zone: () -> ZoneId,
     private val corrections: TripCorrections? = null,
-    private val chooseRunningCategory: suspend (tripId: Long, category: TripCategory) -> Unit =
+    private val chooseRunningCategory: suspend (tripId: Long, choice: CategoryChoice) -> Unit =
         { _, _ -> },
 ) : ViewModel() {
     /** The moment the screen last came to the front, and the day that was. */
@@ -134,7 +136,8 @@ class HomeViewModel(
     /**
      * Today's finished trips and the month's figures, null until they have been read. They
      * follow storage: a trip that ends, or is changed on the Trips screen, shows by itself.
-     * Only the trips that started in this month are read.
+     * The trips that started in this month are read, and those before it that its money
+     * depends on.
      */
     // flatMapLatest is how a Flow switches to a new query when the day changes. It is marked
     // experimental by the coroutines library and has no stable equivalent.
@@ -146,7 +149,11 @@ class HomeViewModel(
                 // The unit is joined to the trips, not to the day: choosing another one adds
                 // the same trips up again, and reads nothing.
                 combine(
-                    trips.observeTripsStartedBetween(span.fromMs, span.untilMs),
+                    // From before the rate's year began, for its money (BusinessMoney.kt).
+                    trips.observeTripsStartedBetween(
+                        pricingFromMs(span.fromMs, now.zone),
+                        span.untilMs,
+                    ),
                     sources.unit,
                 ) { stored, unit -> homeTrips(now.date, now.zone, stored, unit) }
             }.whileWatched(null)
@@ -285,10 +292,10 @@ class HomeViewModel(
      * stored, and the trip is saved as it when it ends. A file that cannot be written leaves the
      * card as it was, which is what storage says.
      */
-    fun onRunningCategory(tripId: Long, category: TripCategory) {
+    fun onRunningCategory(tripId: Long, choice: CategoryChoice) {
         viewModelScope.launch {
             try {
-                chooseRunningCategory(tripId, category)
+                chooseRunningCategory(tripId, choice)
             } catch (notStored: IOException) {
                 return@launch
             }
@@ -336,8 +343,8 @@ class HomeViewModel(
      * Marks one of today's trips Business or Personal by hand, from its row (since 2026-10-16),
      * as the Trips screen does: the row and the figures follow storage.
      */
-    fun onMark(tripId: Long, category: TripCategory) {
+    fun onMark(tripId: Long, choice: CategoryChoice) {
         val by = corrections ?: return
-        viewModelScope.launch { by.mark(tripId, category) }
+        viewModelScope.launch { by.mark(tripId, choice.kind, choice.name) }
     }
 }

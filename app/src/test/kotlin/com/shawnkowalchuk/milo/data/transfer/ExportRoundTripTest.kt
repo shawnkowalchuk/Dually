@@ -46,6 +46,16 @@ class ExportRoundTripTest {
     }
 
     @Test
+    fun `a trip in one's own category comes back in it, and only such a trip names one`() {
+        val medical = recordedTrip.copy(category = TripCategory.PERSONAL, categoryName = "Medical")
+        val text = fileOf(sourceOf(listOf(medical), points = null))
+
+        assertEquals(medical, good(text).trips.single())
+        assertTrue(text.contains("\"categoryName\":\"Medical\""))
+        assertTrue(!fileOf(sourceOf(listOf(recordedTrip), points = null)).contains("categoryName"))
+    }
+
+    @Test
     fun `a trip added by hand comes back with its marks and without a position`() {
         val back = roundTrip(tripAddedByHand)
 
@@ -302,7 +312,16 @@ class ExportRoundTripTest {
 
         // Empty on every closed trip: the grace period of a trip that is being recorded.
         val graceColumns = setOf("graceStartedAtMs", "graceDeadlineMs")
-        assertEquals(columns("MiloDatabase", MILO_DATABASE_VERSION, "trips") - graceColumns, trip)
+        // Empty on every trip an export holds: only this phone's own trips go in (ADR-017).
+        val homeColumns = setOf("homePhone", "homeTripId", "changeHistory")
+        // Written only for a trip in one's own category (2026-12-09), which this one is not, so
+        // that a phone still on 1.0.1, whose reader refuses a key it does not know, reads it.
+        val ownCategory = setOf("categoryName")
+        assertEquals(
+            columns("MiloDatabase", MILO_DATABASE_VERSION, "trips") - graceColumns - homeColumns -
+                ownCategory,
+            trip,
+        )
         assertEquals(columns("MiloDatabase", MILO_DATABASE_VERSION, "sent_reports"), report)
         // A point's id only says in which order the fixes arrived, which the rows' order does.
         val pointColumns = columns("PointsDatabase", 1, "raw_points") - "id"

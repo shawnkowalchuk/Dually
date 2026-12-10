@@ -67,6 +67,8 @@ data class TripForm(
     val kilometres: String? = null,
     val chosenCategory: TripCategory? = null,
     val unit: DistanceUnit,
+    /** One's own category pressed with [chosenCategory] (2026-12-09), or null for plain. */
+    val chosenName: String? = null,
 )
 
 /**
@@ -211,6 +213,7 @@ fun TripForm.toEdit(stored: Trip, zone: ZoneId): TripEdit {
         startAddress = addressEdit(field = from, stored = stored.startAddress),
         endAddress = addressEdit(field = to, stored = stored.endAddress),
         category = chosenCategory,
+        categoryName = chosenName,
     )
 }
 
@@ -233,6 +236,7 @@ fun TripForm.toTypedTrip(zone: ZoneId): TypedTrip? {
         startAddress = from?.let(::addressAsStored),
         endAddress = to?.let(::addressAsStored),
         category = chosenCategory,
+        categoryName = chosenName,
     )
 }
 
@@ -254,6 +258,7 @@ fun TripForm.holdsUnsavedWork(opened: TripForm, stored: Trip?): Boolean = date !
     end != opened.end ||
     endDayOffset != opened.endDayOffset ||
     chosenCategory != opened.chosenCategory ||
+    chosenName != opened.chosenName ||
     distance(stored) != opened.distance(stored) ||
     addressMeant(from, stored?.startAddress) != stored?.startAddress ||
     addressMeant(to, stored?.endAddress) != stored?.endAddress
