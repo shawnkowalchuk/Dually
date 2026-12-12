@@ -13,9 +13,9 @@
 agp = "9.5.3"
 # Kotlin, the Compose compiler plugin and the serialization plugin share this one version
 # because the compiler plugins are released with, and only work with, the matching compiler.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # KSP runs Room's code generator. Since KSP 2.3 its version is no longer tied to the Kotlin version.
-ksp = "2.3.14"
+ksp = "2.3.15"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 
@@ -23,7 +23,7 @@ ktlint = "1.8.0"
 activityCompose = "1.13.0"
 # Google Play Billing: the one-time purchase that unlocks the cloud backup, US$19.99 (ADR-013).
 # Google Play makes apps move to a newer major version every two years; Dependabot offers each.
-billing = "9.1.0"
+billing = "9.2.1"
 # The Car App Library: the Android Auto screen, and CarConnection, which tells the trip service
 # whether Android Auto is connected.
 # THE ONE EXCEPTION to "stable only", decided by Shawn on 2026-10-06 (ADR-001, "Exception"): a
@@ -35,7 +35,7 @@ billing = "9.1.0"
 # pre-releases only, so a rule that is forgotten hides nothing stable). Never move this to
 # another pre-release (1.8.0-rc02, 1.9.0-alpha...) without asking Shawn.
 carApp = "1.8.0-rc01"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 # androidx.core, for one class: FileProvider, which hands the report for the accountant to the
 # email app (platform/report/ReportHandOff.kt, and the provider in the manifest). Other
 # libraries already bring an older androidx.core along; it is declared because MilO's own code
